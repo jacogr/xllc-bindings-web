@@ -11,3 +11,21 @@ declare i32 @query_selector(ptr, i32)
 
 ; Set the disabled property on a form control.
 declare void @set_disabled(i32, i32)
+
+; Create a detached HTML element and return an owned handle.
+declare i32 @create_element(ptr, i32)
+
+; Find the first matching descendant, or return zero.
+declare i32 @query_selector_in(i32, ptr, i32)
+
+; Move a child to the end of its parent without consuming either handle.
+declare void @append_child(i32, i32)
+
+; Detach an element without releasing the handle.
+declare void @remove_element(i32)
+
+; Read the attribute name and value as separate UTF-8 byte ranges.
+declare void @set_attribute(i32, ptr, i32, ptr, i32)
+
+; Remove a named attribute if present.
+declare void @remove_attribute(i32, ptr, i32)
