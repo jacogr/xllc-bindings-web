@@ -1,24 +1,65 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&import <web/dom.h> { @set_text }
-&import <web/canvas.h> { @clear_rect, @fill_rect }
+&import <web/dom.h> { @query_selector, @set_text, @set_disabled }
+&import <web/canvas.h> { @context_2d, @set_fill_style, @clear_rect, @fill_rect }
+&import <web/events.h> { @on_click }
+&import <web/handles.h> { @release }
 
+%Bytes = &struct { data: ptr, len: i64 }
+@label = internal global i32 0
+@context = internal global i32 0
 @left = internal global i1 false
 
+; Pass literal slices as two wasm32 arguments.
+define internal i32 @find(%Bytes %selector) {
+	%length = trunc i64 %selector/len to i32
+	&ret @query_selector(%selector/data, %length)
+}
+
+; Slice lengths count the UTF-8 bytes in the arrows automatically.
+define internal void @show(%Bytes %text) {
+	%id = load i32, ptr @label
+	%length = trunc i64 %text/len to i32
+	@set_text(%id, %text/data, %length)
+	ret void
+}
+
+; Keep the label, drawing context and subscription for the page lifetime.
+define void @start() {
+	%output = @find(&s"output")
+	store i32 %output, ptr @label
+	%canvas = @find(&s"canvas")
+	%ctx = @context_2d(%canvas)
+	@release(%canvas)
+	&if icmp eq i32 %ctx, 0 {
+		@show(&s"Canvas unavailable")
+		ret void
+	}
+	store i32 %ctx, ptr @context
+	@set_fill_style(%ctx, &z"#006c68", 7)
+	%button = @find(&s"button")
+	%listener = @on_click(%button, 1)
+	@set_disabled(%button, 0)
+	@release(%button)
+	@show(&s"Ready")
+	ret void
+}
+
 ; Alternate the marker and its label on each button press.
-define void @step(i32 %label, i32 %canvas) {
+define void @click(i32 %token) {
+	&if icmp ne i32 %token, 1 { ret void }
+	%canvas = load i32, ptr @context
 	%previous = load i1, ptr @left
 	%next = xor i1 %previous, true
 	store i1 %next, ptr @left
 
 	@clear_rect(%canvas, 0.0, 0.0, 240.0, 64.0)
-	; Each arrow occupies three UTF-8 bytes.
 	&if %next {
-		@set_text(%label, &z"\E2\86\90 Left", 8)
+		@show(&s"\E2\86\90 Left")
 		@fill_rect(%canvas, 8.0, 8.0, 48.0, 48.0)
 	} &else {
-		@set_text(%label, &z"Right \E2\86\92", 9)
+		@show(&s"Right \E2\86\92")
 		@fill_rect(%canvas, 184.0, 8.0, 48.0, 48.0)
 	}
 	ret void

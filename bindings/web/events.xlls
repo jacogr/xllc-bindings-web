@@ -1,0 +1,7 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&binding c <web/events.h>
+
+; Dispatch click(token) and return an owned listener handle.
+declare i32 @on_click(i32, i32)

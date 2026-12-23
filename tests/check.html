@@ -1,0 +1,80 @@
+<!doctype html>
+<!--
+Copyright (c) 2026 xllc contributors
+SPDX-License-Identifier: MIT OR Apache-2.0
+-->
+<html lang="en">
+<meta charset="utf-8">
+<title>Browser checks</title>
+<button>Test target</button>
+<pre>Running</pre>
+<iframe src="index.html" title="Consumer"></iframe>
+<script type="module">
+	import { createHost } from "./web.js";
+
+	const report = document.querySelector("pre");
+	function check(condition, message) {
+		if (!condition) throw new Error(message);
+	}
+
+	// Exercise the host directly so growth and stale handles need no app hooks.
+	function checkHost() {
+		const memory = new WebAssembly.Memory({ initial: 1 });
+		const tokens = [];
+		const host = createHost(() => ({ memory, click: token => tokens.push(token) }));
+		const button = document.querySelector("button");
+		const encoder = new TextEncoder();
+		new Uint8Array(memory.buffer).set(encoder.encode("button"));
+		const id = host.query_selector(0, 6);
+		memory.grow(1);
+		const bytes = encoder.encode("✓");
+		new Uint8Array(memory.buffer, 65536).set(bytes);
+		host.set_text(id, 65536, bytes.length);
+		check(button.textContent === "✓", "stale memory view");
+
+		const listener = host.on_click(id, 42);
+		host.release(id);
+		button.click();
+		host.release(listener);
+		button.click();
+		check(tokens.join() === "42", "listener lifetime or token");
+		const other = host.query_selector(0, 6);
+		let stale = false;
+		try { host.set_disabled(id, 1); } catch (error) { stale = error instanceof RangeError; }
+		check(stale, "released handle still usable");
+		host.release(other);
+	}
+
+	async function checkConsumer() {
+		const frame = document.querySelector("iframe");
+		for (let i = 0; i < 100; i++) {
+			if (frame.contentDocument.querySelector("button:enabled")) break;
+			await new Promise(resolve => setTimeout(resolve, 50));
+		}
+		const page = frame.contentDocument;
+		const button = page.querySelector("button");
+		const context = page.querySelector("canvas").getContext("2d");
+		const alpha = x => context.getImageData(x, 30, 1, 1).data[3];
+		function expect(label, left, right) {
+			check(page.querySelector("output").textContent === label, "expected " + label);
+			check(alpha(32) === left && alpha(208) === right, "pixels for " + label);
+		}
+		expect("Ready", 0, 0);
+		button.click();
+		expect("← Left", 255, 0);
+		button.click();
+		expect("Right →", 0, 255);
+		button.click();
+		expect("← Left", 255, 0);
+	}
+
+	try {
+		checkHost();
+		await checkConsumer();
+		report.textContent = "PASS";
+	} catch (error) {
+		report.textContent = "FAIL " + error;
+		throw error;
+	}
+</script>
+</html>

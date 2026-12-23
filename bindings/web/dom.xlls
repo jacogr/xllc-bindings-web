@@ -5,3 +5,9 @@
 
 ; Read a borrowed UTF-8 byte range during this call.
 declare void @set_text(i32, ptr, i32)
+
+; Return an owned element handle, or zero when no element matches.
+declare i32 @query_selector(ptr, i32)
+
+; Set the disabled property on a form control.
+declare void @set_disabled(i32, i32)

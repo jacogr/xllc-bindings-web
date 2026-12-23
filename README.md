@@ -5,9 +5,9 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 
 # xllc-bindings-web
 
-[W0](https://github.com/jacogr/xllc-bindings-web/issues/1) tests a small browser
-interface for [XLLC](https://github.com/jacogr/xllc). A button calls a freestanding
-Wasm module. XLLC chooses the text and rectangle, and the browser draws them.
+The [XLLC](https://github.com/jacogr/xllc) declarations in `bindings/web/`
+and the browser host in `runtime/web.js` form one package. Pin them at the
+same Git revision. The [example](example/) uses only HTML and XLLC.
 
 ## Try it
 
@@ -24,29 +24,76 @@ Open [the example](http://127.0.0.1:8000/) and wait for **Ready**. Press
 left. Stop the server with Ctrl+C. Plain `make` builds into `build/` without
 starting a server.
 
+## Use the package from another directory
+
+With this repository checked out at `vendor/web`, copy the example's
+`app.xlls` and `index.html` into your application directory. Run there:
+
+```sh
+make -f vendor/web/Makefile WEB=vendor/web APP=. serve
+```
+
+The recipe copies the host next to the Wasm file. Include one loader per
+page, with the module URL relative to the document:
+
+```html
+<script type="module" src="web.js" data-wasm="app.wasm"></script>
+```
+
+Serve Wasm as `application/wasm`. The loader instantiates the module with
+the `env` imports below and calls the exported `start() -> void` once.
+Export linear memory as `memory` and provide `click(i32 token) -> void`
+for synchronous click dispatch. This recipe requires both functions.
+Make host calls from `start` or later, after exports become available.
+
 ## Browser boundary
 
-The module exports its linear memory as `memory` and a function
-`step(i32 label, i32 canvas) -> void`. There is no entry point. The page
-enables clicks after instantiation and calls `step(0, 1)` on each click.
-Handle 0 refers to the output element and 1 to the Canvas 2D context.
-JavaScript owns both objects for the page lifetime. The handles are fixed
-array indices and never cross page loads.
+Arguments and results are wasm32 `i32` unless marked otherwise. String
+arguments are an offset and a UTF-8 byte count in module-owned memory,
+excluding any trailing terminator. The host takes a fresh view for each
+call because memory growth can detach old views. It decodes synchronously,
+retains no borrowed bytes and throws on invalid UTF-8 or out-of-range data.
 
-| Wasm import | Parameters | Effect |
+| Import | Arguments | Result |
 | --- | --- | --- |
-| `env.set_text` | `i32 id, i32 offset, i32 length` | Decode UTF-8 into the element's text |
-| `env.clear_rect` | `i32 id, f64 x, f64 y, f64 width, f64 height` | Clear the previous marker |
-| `env.fill_rect` | `i32 id, f64 x, f64 y, f64 width, f64 height` | Paint the new marker |
+| `query_selector` | offset, length | Owned element handle or zero for no match |
+| `set_text` | element, offset, length | Sets text content |
+| `set_disabled` | control, disabled | Nonzero disables the control |
+| `context_2d` | canvas | Owned 2D context handle or zero if unavailable |
+| `set_fill_style` | context, offset, length | Sets the CSS fill color |
+| `clear_rect`, `fill_rect` | context, x, y, width, height (all four coordinates are f64) | Clears or paints a rectangle |
+| `on_click` | element, token | Owned subscription handle |
+| `release` | handle | Releases one reference |
 
-All imports return void. The module owns the static strings. Lengths count
-bytes and exclude the trailing zero. The host borrows a fresh view of the
-current memory buffer for each call and decodes synchronously.
+Only the three handle-producing functions return a value. Positive handles
+belong to one module instance. Each acquisition creates an independent
+reference. Pass the indicated object kind to each operation. Release each
+handle once when finished or retain it for the page lifetime. Zero is safe
+to release. Stale IDs throw and are never reused.
+
+Releasing an element handle leaves the DOM node intact. A subscription
+holds its own target reference and calls `click` with the original token
+until the subscription itself is released. The example releases temporary
+element handles and keeps the context, label and subscription for the page.
+
+## Verify the consumer
+
+From this repository, build a separate copy of the two application files
+and serve its output with the browser checks:
+
+```sh
+make consumer
+python3 -m http.server 8000 --bind 127.0.0.1 --directory build/consumer/build
+```
+
+Open [the checks](http://127.0.0.1:8000/check.html) and expect **PASS**.
+The page checks memory growth, stale handles and listener lifetime, then
+clicks the example button in an iframe and samples its pixels and text.
 
 ## Toolchain observations
 
-XLLC accepts the two explicit `-I` files using temporary `&binding c <web/dom.h>`
-keys. The compiler currently requires C header syntax and lacks a web
+XLLC accepts explicit `-I` files using temporary keys such as
+`&binding c <web/dom.h>`. The compiler currently requires C header syntax and lacks a web
 ecosystem. The build uses no libc, SDK or compiler patch. XLLC emits bitcode,
 external Clang selects `wasm32-unknown-unknown` (and warns about overriding
 the target triple), and `wasm-ld` selects exports and imports unresolved
