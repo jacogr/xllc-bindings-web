@@ -60,6 +60,24 @@ export function createHost(getExports) {
 		set_disabled(id, disabled) {
 			entry(id).value.disabled = Boolean(disabled);
 		},
+		add_class(id, offset, length) {
+			entry(id).value.classList.add(text(offset, length));
+		},
+		remove_class(id, offset, length) {
+			entry(id).value.classList.remove(text(offset, length));
+		},
+		toggle_class(id, offset, length) {
+			return Number(entry(id).value.classList.toggle(text(offset, length)));
+		},
+		has_class(id, offset, length) {
+			return Number(entry(id).value.classList.contains(text(offset, length)));
+		},
+		set_style(id, name, nameLength, value, valueLength) {
+			entry(id).value.style.setProperty(text(name, nameLength), text(value, valueLength));
+		},
+		remove_style(id, offset, length) {
+			entry(id).value.style.removeProperty(text(offset, length));
+		},
 		context_2d(id) {
 			return own(entry(id).value.getContext("2d"));
 		},

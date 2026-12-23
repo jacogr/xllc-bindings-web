@@ -7,7 +7,7 @@ WASM_LD ?= wasm-ld
 WEB ?= .
 APP ?= example
 RECIPE := $(lastword $(MAKEFILE_LIST))
-BINDINGS = $(addprefix $(WEB)/bindings/web/,dom.xlls canvas.xlls events.xlls handles.xlls)
+BINDINGS = $(addprefix $(WEB)/bindings/web/,dom.xlls css.xlls canvas.xlls events.xlls handles.xlls)
 
 .PHONY: all serve
 all: build/app.wasm build/index.html build/web.js

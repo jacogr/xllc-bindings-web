@@ -65,13 +65,20 @@ retains no borrowed bytes and throws on invalid UTF-8 or out-of-range data.
 | `remove_attribute` | element, name offset, name length | Removes an attribute if present |
 | `set_text` | element, offset, length | Sets text content |
 | `set_disabled` | control, disabled | Nonzero disables the control |
+| `add_class`, `remove_class` | element, offset, length | Adds or removes one class token |
+| `toggle_class`, `has_class` | element, offset, length | Toggles or queries a class and returns membership as 1 or 0 |
+| `set_style` | element, name offset, name length, value offset, value length | Sets an inline CSS property or custom property |
+| `remove_style` | element, name offset, name length | Removes an inline property |
 | `context_2d` | canvas | Owned 2D context handle or zero if unavailable |
 | `set_fill_style` | context, offset, length | Sets the CSS fill color |
 | `clear_rect`, `fill_rect` | context, x, y, width, height (all four coordinates are f64) | Clears or paints a rectangle |
 | `on_click` | element, token | Owned subscription handle |
 | `release` | handle | Releases one reference |
 
-Only handle-producing functions return a value. Positive handles
+Class queries and toggles return integers, not handles. Use CSS spelling
+such as `background-color` or `--accent` for property names.
+
+Positive handles
 belong to one module instance. Each acquisition creates an independent
 reference. Pass the indicated object kind to each operation. Release each
 handle once when finished or retain it for the page lifetime. Zero is safe

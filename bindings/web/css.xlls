@@ -1,0 +1,16 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&binding c <web/css.h>
+
+; Each class argument is a single UTF-8 token.
+declare void @add_class(i32, ptr, i32)
+declare void @remove_class(i32, ptr, i32)
+
+; Return one when the class is present after the operation, zero otherwise.
+declare i32 @toggle_class(i32, ptr, i32)
+declare i32 @has_class(i32, ptr, i32)
+
+; Modify an inline CSS property, including custom properties.
+declare void @set_style(i32, ptr, i32, ptr, i32)
+declare void @remove_style(i32, ptr, i32)

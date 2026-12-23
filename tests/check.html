@@ -81,6 +81,25 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		host.release(again);
 		host.release(match);
 		host.release(root);
+
+		const target = host.query_selector(...tag);
+		const button = document.querySelector("button");
+		const token = string("active");
+		host.add_class(target, ...token);
+		check(host.has_class(target, ...token) === 1, "class added");
+		check(host.toggle_class(target, ...token) === 0, "toggle off");
+		check(host.toggle_class(target, ...token) === 1, "toggle on");
+		host.remove_class(target, ...token);
+		check(!button.classList.contains("active"), "class removed");
+		const property = string("--accent");
+		const color = string("color");
+		host.set_style(target, ...property, ...string("#006c68"));
+		host.set_style(target, ...color, ...string("var(--accent)"));
+		check(getComputedStyle(button).color === "rgb(0, 108, 104)", "computed color");
+		host.remove_style(target, ...property);
+		host.remove_style(target, ...color);
+		check(button.style.length === 0, "inline properties removed");
+		host.release(target);
 	}
 
 	async function checkConsumer() {
@@ -96,7 +115,9 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		const context = page.querySelector("canvas").getContext("2d");
 		const alpha = x => context.getImageData(x, 30, 1, 1).data[3];
 		function expect(label, left, right) {
-			check(page.querySelector("output").textContent === label, "expected " + label);
+			const output = page.querySelector("output");
+			check(output.textContent === label, "expected " + label);
+			check(output.classList.contains("left") === Boolean(left), "class for " + label);
 			check(alpha(32) === left && alpha(208) === right, "pixels for " + label);
 		}
 		expect("Ready", 0, 0);

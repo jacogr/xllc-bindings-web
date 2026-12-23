@@ -3,13 +3,13 @@
 
 &import <web/dom.h> { @query_selector, @set_text, @create_element, @append_child, @set_attribute }
 &import <web/canvas.h> { @context_2d, @set_fill_style, @clear_rect, @fill_rect }
+&import <web/css.h> { @toggle_class }
 &import <web/events.h> { @on_click }
 &import <web/handles.h> { @release }
 
 %Bytes = &struct { data: ptr, len: i64 }
 @label = internal global i32 0
 @context = internal global i32 0
-@left = internal global i1 false
 
 ; Pass literal slices as two wasm32 arguments.
 define internal i32 @find(%Bytes %selector) {
@@ -64,12 +64,11 @@ define void @start() {
 define void @click(i32 %token) {
 	&if icmp ne i32 %token, 1 { ret void }
 	%canvas = load i32, ptr @context
-	%previous = load i1, ptr @left
-	%next = xor i1 %previous, true
-	store i1 %next, ptr @left
+	%output = load i32, ptr @label
+	%left = @toggle_class(%output, &z"left", 4)
 
 	@clear_rect(%canvas, 0.0, 0.0, 240.0, 64.0)
-	&if %next {
+	&if icmp ne i32 %left, 0 {
 		@show(&s"\E2\86\90 Left")
 		@fill_rect(%canvas, 8.0, 8.0, 48.0, 48.0)
 	} &else {
