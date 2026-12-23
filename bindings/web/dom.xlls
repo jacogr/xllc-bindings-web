@@ -1,0 +1,7 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&binding c <web/dom.h>
+
+; Read a borrowed UTF-8 byte range during this call.
+declare void @set_text(i32, ptr, i32)
