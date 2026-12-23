@@ -1,0 +1,25 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <web/dom.h> { @set_text }
+&import <web/canvas.h> { @clear_rect, @fill_rect }
+
+@left = internal global i1 false
+
+; Alternate the marker and its label on each button press.
+define void @step(i32 %label, i32 %canvas) {
+	%previous = load i1, ptr @left
+	%next = xor i1 %previous, true
+	store i1 %next, ptr @left
+
+	@clear_rect(%canvas, 0.0, 0.0, 240.0, 64.0)
+	; Each arrow occupies three UTF-8 bytes.
+	&if %next {
+		@set_text(%label, &z"\E2\86\90 Left", 8)
+		@fill_rect(%canvas, 8.0, 8.0, 48.0, 48.0)
+	} &else {
+		@set_text(%label, &z"Right \E2\86\92", 9)
+		@fill_rect(%canvas, 184.0, 8.0, 48.0, 48.0)
+	}
+	ret void
+}
