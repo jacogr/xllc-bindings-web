@@ -16,37 +16,6 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 <h1>Canvas switch</h1>
 <canvas width="240" height="64" aria-label="Marker position"></canvas>
 <button disabled>Move</button>
-<output>Loading…</output>
-<script type="module">
-	const button = document.querySelector("button");
-	const label = document.querySelector("output");
-	const context = document.querySelector("canvas").getContext("2d");
-	const handles = [label, context];
-	const decoder = new TextDecoder("utf-8", { fatal: true });
-
-	try {
-		context.fillStyle = "#006c68";
-		const { instance } = await WebAssembly.instantiateStreaming(fetch("app.wasm"), {
-			env: {
-				set_text(id, offset, length) {
-					const bytes = new Uint8Array(memory.buffer, offset, length);
-					handles[id].textContent = decoder.decode(bytes);
-				},
-				clear_rect(id, x, y, width, height) {
-					handles[id].clearRect(x, y, width, height);
-				},
-				fill_rect(id, x, y, width, height) {
-					handles[id].fillRect(x, y, width, height);
-				}
-			}
-		});
-		const { memory, step } = instance.exports;
-		button.addEventListener("click", () => step(0, 1));
-		label.textContent = "Ready";
-		button.disabled = false;
-	} catch (error) {
-		label.textContent = "Load failed";
-		console.error(error);
-	}
-</script>
+<output data-wasm-status>Loading…</output>
+<script type="module" src="web.js" data-wasm="app.wasm"></script>
 </html>

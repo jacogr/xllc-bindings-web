@@ -6,3 +6,9 @@
 ; The first argument identifies a Canvas 2D context.
 declare void @clear_rect(i32, double, double, double, double)
 declare void @fill_rect(i32, double, double, double, double)
+
+; Return an owned 2D context handle, or zero when unavailable.
+declare i32 @context_2d(i32)
+
+; Set a context's fill style from a UTF-8 CSS color.
+declare void @set_fill_style(i32, ptr, i32)
