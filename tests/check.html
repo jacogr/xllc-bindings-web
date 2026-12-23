@@ -33,16 +33,54 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		check(button.textContent === "✓", "stale memory view");
 
 		const listener = host.on_click(id, 42);
+		const second = host.on_click(id, 7);
 		host.release(id);
 		button.click();
 		host.release(listener);
 		button.click();
-		check(tokens.join() === "42", "listener lifetime or token");
+		host.release(second);
+		button.click();
+		check(tokens.join() === "42,7,7", "listener lifetime or token");
 		const other = host.query_selector(0, 6);
 		let stale = false;
 		try { host.set_disabled(id, 1); } catch (error) { stale = error instanceof RangeError; }
 		check(stale, "released handle still usable");
 		host.release(other);
+	}
+
+	// A detached node and its independent handles have distinct lifetimes.
+	function checkElements() {
+		const memory = new WebAssembly.Memory({ initial: 1 });
+		const host = createHost(() => ({ memory }));
+		let cursor = 0;
+		function string(value) {
+			const bytes = new TextEncoder().encode(value);
+			const start = cursor;
+			new Uint8Array(memory.buffer, start).set(bytes);
+			cursor += bytes.length;
+			return [start, bytes.length];
+		}
+
+		const root = host.create_element(...string("div"));
+		const child = host.create_element(...string("button"));
+		const name = string("data-name");
+		const selector = string('[data-name="café"]');
+		host.set_attribute(child, ...name, ...string("café"));
+		host.append_child(root, child);
+		const match = host.query_selector_in(root, ...selector);
+		check(match && match !== child, "independent descendant handle");
+		host.release(child);
+		host.remove_attribute(match, ...name);
+		check(!host.query_selector_in(root, ...selector), "attribute removal");
+		host.remove_element(match);
+		const tag = string("button");
+		check(!host.query_selector_in(root, ...tag), "scoped lookup after removal");
+		host.append_child(root, match);
+		const again = host.query_selector_in(root, ...tag);
+		check(again, "reattached element");
+		host.release(again);
+		host.release(match);
+		host.release(root);
 	}
 
 	async function checkConsumer() {
@@ -53,6 +91,8 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		}
 		const page = frame.contentDocument;
 		const button = page.querySelector("button");
+		check(button.textContent === "Move" && button.getAttribute("aria-controls") === "marker",
+			"XLLC-created button");
 		const context = page.querySelector("canvas").getContext("2d");
 		const alpha = x => context.getImageData(x, 30, 1, 1).data[3];
 		function expect(label, left, right) {
@@ -70,6 +110,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 
 	try {
 		checkHost();
+		checkElements();
 		await checkConsumer();
 		report.textContent = "PASS";
 	} catch (error) {

@@ -57,6 +57,12 @@ retains no borrowed bytes and throws on invalid UTF-8 or out-of-range data.
 | Import | Arguments | Result |
 | --- | --- | --- |
 | `query_selector` | offset, length | Owned element handle or zero for no match |
+| `query_selector_in` | parent, offset, length | Owned matching descendant handle or zero |
+| `create_element` | offset, length | Owned detached HTML element handle |
+| `append_child` | parent, child | Moves the child to the end of the parent |
+| `remove_element` | element | Detaches the element from its parent |
+| `set_attribute` | element, name offset, name length, value offset, value length | Sets an attribute |
+| `remove_attribute` | element, name offset, name length | Removes an attribute if present |
 | `set_text` | element, offset, length | Sets text content |
 | `set_disabled` | control, disabled | Nonzero disables the control |
 | `context_2d` | canvas | Owned 2D context handle or zero if unavailable |
@@ -65,12 +71,15 @@ retains no borrowed bytes and throws on invalid UTF-8 or out-of-range data.
 | `on_click` | element, token | Owned subscription handle |
 | `release` | handle | Releases one reference |
 
-Only the three handle-producing functions return a value. Positive handles
+Only handle-producing functions return a value. Positive handles
 belong to one module instance. Each acquisition creates an independent
 reference. Pass the indicated object kind to each operation. Release each
 handle once when finished or retain it for the page lifetime. Zero is safe
 to release. Stale IDs throw and are never reused.
 
+The example creates the Move button, sets its `aria-controls` attribute
+and registers its click listener before appending it to `#controls`.
+Moving or removing a node preserves its handles and listeners.
 Releasing an element handle leaves the DOM node intact. A subscription
 holds its own target reference and calls `click` with the original token
 until the subscription itself is released. The example releases temporary
@@ -87,7 +96,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/consumer/build
 ```
 
 Open [the checks](http://127.0.0.1:8000/check.html) and expect **PASS**.
-The page checks memory growth, stale handles and listener lifetime, then
+The page checks memory growth, stale handles, listener lifetime and DOM mutations, then
 clicks the example button in an iframe and samples its pixels and text.
 
 ## Toolchain observations

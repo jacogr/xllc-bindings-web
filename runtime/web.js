@@ -36,6 +36,24 @@ export function createHost(getExports) {
 		query_selector(offset, length) {
 			return own(document.querySelector(text(offset, length)));
 		},
+		create_element(offset, length) {
+			return own(document.createElement(text(offset, length)));
+		},
+		query_selector_in(id, offset, length) {
+			return own(entry(id).value.querySelector(text(offset, length)));
+		},
+		append_child(parent, child) {
+			entry(parent).value.appendChild(entry(child).value);
+		},
+		remove_element(id) {
+			entry(id).value.remove();
+		},
+		set_attribute(id, name, nameLength, value, valueLength) {
+			entry(id).value.setAttribute(text(name, nameLength), text(value, valueLength));
+		},
+		remove_attribute(id, name, length) {
+			entry(id).value.removeAttribute(text(name, length));
+		},
 		set_text(id, offset, length) {
 			entry(id).value.textContent = text(offset, length);
 		},

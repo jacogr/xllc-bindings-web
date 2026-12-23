@@ -14,8 +14,8 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 	output { margin-left: 1rem }
 </style>
 <h1>Canvas switch</h1>
-<canvas width="240" height="64" aria-label="Marker position"></canvas>
-<button disabled>Move</button>
+<canvas id="marker" width="240" height="64" aria-label="Marker position"></canvas>
+<span id="controls"></span>
 <output data-wasm-status>Loading…</output>
 <script type="module" src="web.js" data-wasm="app.wasm"></script>
 </html>
