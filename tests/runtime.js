@@ -197,9 +197,47 @@ async function checkLoader() {
 	}
 }
 
+// Exercise the automatic data-wasm loader in a separate module realm.
+async function checkPagehide(phase) {
+	const frame = document.createElement("iframe");
+	document.body.appendChild(frame);
+	const page = frame.contentWindow;
+	const hide = persisted => page.dispatchEvent(new page.PageTransitionEvent("pagehide", { persisted }));
+	let started = false, host;
+	try {
+		page.WebAssembly.instantiateStreaming = async (response, { env }) => {
+			await response;
+			host = env;
+			if (phase === "pending") hide(false);
+			if (phase === "cached") hide(true);
+			return { instance: { exports: { start() {
+				started = true;
+				if (phase === "starting") hide(false);
+			} } } };
+		};
+		const script = page.document.createElement("script");
+		script.type = "module";
+		script.src = new URL("web.js", location.href);
+		script.dataset.wasm = "data:,stub";
+		page.document.body.appendChild(script);
+		for (let i = 0; i < 100 && !host; i++) {
+			await new Promise(resolve => setTimeout(resolve, 10));
+		}
+		check(host && started === (phase !== "pending"), "loader startup " + phase);
+		if (phase === "cached") {
+			host.release(0);
+			hide(false);
+		}
+		throws(() => host.release(0), page.RangeError);
+	} finally {
+		frame.remove();
+	}
+}
+
 export async function checkRuntime() {
 	checkErrors();
 	await checkLimits();
 	await checkTeardown();
 	await checkLoader();
+	for (const phase of ["pending", "starting", "cached"]) await checkPagehide(phase);
 }

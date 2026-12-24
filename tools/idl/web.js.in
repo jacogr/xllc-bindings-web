@@ -291,16 +291,23 @@ export function createHost(getExports) {
 	return api;
 }
 
-// Instantiate first so imports can access the module's exported memory.
-export async function load(url) {
+// Register shutdown before the first await. Navigation can happen during
+// instantiation, or synchronously inside the application's start function.
+export async function load(url, { signal } = {}) {
 	let instance;
 	const env = createHost(() => instance.exports);
-	try {
-		({ instance } = await WebAssembly.instantiateStreaming(fetch(url), { env }));
-		instance.exports.start();
-		return env.web_dispose;
-	} catch (error) {
+	function dispose() {
+		signal?.removeEventListener("abort", dispose);
 		env.web_dispose();
+	}
+	signal?.addEventListener("abort", dispose, { once: true });
+	try {
+		signal?.throwIfAborted();
+		({ instance } = await WebAssembly.instantiateStreaming(fetch(url, { signal }), { env }));
+		if (!signal?.aborted) instance.exports.start();
+		return dispose;
+	} catch (error) {
+		dispose();
 		throw error;
 	}
 }
@@ -308,14 +315,18 @@ export async function load(url) {
 const script = typeof document !== "undefined" && [...document.querySelectorAll("script[data-wasm]")]
 	.find(element => element.src === import.meta.url);
 if (script) {
+	const lifetime = new AbortController();
+	window.addEventListener("pagehide", event => {
+		if (!event.persisted) lifetime.abort();
+	}, { signal: lifetime.signal });
 	try {
-		const dispose = await load(script.dataset.wasm);
-		window.addEventListener("pagehide", event => {
-			if (!event.persisted) dispose();
-		});
+		await load(script.dataset.wasm, { signal: lifetime.signal });
 	} catch (error) {
-		const status = document.querySelector("[data-wasm-status]");
-		if (status) status.textContent = "Load failed";
-		throw error;
+		if (!lifetime.signal.aborted) {
+			lifetime.abort();
+			const status = document.querySelector("[data-wasm-status]");
+			if (status) status.textContent = "Load failed";
+			throw error;
+		}
 	}
 }
