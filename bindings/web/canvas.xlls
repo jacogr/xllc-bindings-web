@@ -53,3 +53,29 @@ declare void @set_stroke_gradient(i32, i32)
 ; Draw a loaded image or canvas. Copy a single RGBA pixel to four bytes.
 declare void @draw_image(i32, i32, double, double, double, double)
 declare void @read_pixel(i32, double, double, ptr)
+
+; Path geometry and hit testing in canvas coordinates.
+declare void @arc_to(i32, double, double, double, double, double)
+declare void @ellipse(i32, double, double, double, double, double, double, double, i32)
+declare i32 @point_in_path(i32, double, double)
+declare i32 @point_in_stroke(i32, double, double)
+
+; Apply or replace the six affine matrix components a, b, c, d, e, f.
+declare void @transform(i32, double, double, double, double, double, double)
+declare void @set_transform(i32, double, double, double, double, double, double)
+
+; Drawing state and effects.
+declare double @get_alpha(i32)
+declare double @get_line_width(i32)
+declare void @set_miter_limit(i32, double)
+declare void @set_dash_offset(i32, double)
+declare void @set_composite_operation(i32, ptr, i32)
+declare void @set_image_smoothing(i32, i32)
+declare i32 @get_image_smoothing(i32)
+declare void @set_shadow_color(i32, ptr, i32)
+declare void @set_shadow_blur(i32, double)
+declare void @set_shadow_offset_x(i32, double)
+declare void @set_shadow_offset_y(i32, double)
+
+; Copy a source rectangle to a destination rectangle.
+declare void @draw_image_region(i32, i32, double, double, double, double, double, double, double, double)

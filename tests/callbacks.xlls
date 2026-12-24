@@ -1,7 +1,7 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&import <web/dom> { @query_selector, @set_text }
+&import <web/dom> { @query_selector, @set_text, @get_attribute }
 &import <web/events> { @on_event, @event_target }
 &import <web/html> { @get_value }
 &import <web/window> { @request_frame, @set_timeout }
@@ -24,18 +24,30 @@ define void @start() {
 	ret void
 }
 
+; A missing data-echo attribute selects the default output. Empty disables echo.
+define internal i32 @echo_target(i32 %input) {
+	%selector = alloca [64 x i8], align 1
+	%size = @get_attribute(%input, &z"data-echo", 9, %selector, 64)
+	&if icmp eq i32 %size, -1 { &ret @query_selector(&z"#echo", 5) }
+	&if icmp eq i32 %size, 0 { ret i32 0 }
+	&if icmp ugt i32 %size, 64 { ret i32 0 }
+	&ret @query_selector(%selector, %size)
+}
+
 ; Echo the first short input through a Wasm-owned buffer.
 define void @web_event(i32 %token, i32 %event) {
 	&if icmp ne i32 %token, 11 { ret void }
 	%input = @event_target(%event)
 	%bytes = alloca [32 x i8], align 1
 	%count = @get_value(%input, %bytes, 32)
-	@release(%input)
 	&if icmp ule i32 %count, 32 {
-		%output = @query_selector(&z"#echo", 5)
-		@set_text(%output, %bytes, %count)
-		@release(%output)
+		%output = @echo_target(%input)
+		&if icmp ne i32 %output, 0 {
+			@set_text(%output, %bytes, %count)
+			@release(%output)
+		}
 	}
+	@release(%input)
 	%listener = load i32, ptr @subscription
 	@release(%listener)
 	ret void

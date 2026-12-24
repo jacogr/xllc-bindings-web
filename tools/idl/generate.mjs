@@ -21,9 +21,17 @@ const interfaces = new Set();
 const aliases = new Map();
 const members = new Map();
 const parents = new Map();
+const windowAliases = new Map();
 for (const d of definitions) {
 	if (d.type === "typedef") aliases.set(d.name, d.idlType);
-	if (d.type === "interface") interfaces.add(d.name);
+	if (d.type === "interface") {
+		interfaces.add(d.name);
+		for (const attr of d.extAttrs) {
+			if (attr.name === "LegacyWindowAlias" && attr.rhs.type === "identifier") {
+				windowAliases.set(attr.rhs.value, d.name);
+			}
+		}
+	}
 	if (["interface", "interface mixin", "namespace"].includes(d.type)) {
 		if (!members.has(d.name)) members.set(d.name, []);
 		members.get(d.name).push(...d.members);
@@ -38,6 +46,7 @@ for (const d of definitions) {
 
 // Include partial interfaces, inheritance and mixins. Never guess an overload.
 function lookup(owner, name, kind) {
+	owner = windowAliases.get(owner) ?? owner;
 	assert(members.has(owner), "Unknown interface " + owner);
 	const local = members.get(owner).filter(m => m.name === name && m.type === kind);
 	if (local.length) return local;

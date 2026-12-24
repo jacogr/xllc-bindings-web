@@ -10,6 +10,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 <pre>Running</pre>
 <input id="source" aria-label="Test input">
 <output id="echo"></output>
+<output id="alternate"></output>
 <output id="animation"></output>
 <output id="task"></output>
 <iframe src="index.html" title="Consumer"></iframe>
@@ -136,6 +137,63 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		check(element.matches("form input"), "focus");
 		host.blur_element(input);
 		check(document.activeElement !== element, "blur");
+		function read(method, ...args) {
+			const size = host[method](...args, 6000, 512);
+			check(size >= 0 && size <= 512, method + " length");
+			return new TextDecoder().decode(bytes.slice(6000, 6000 + size));
+		}
+
+		const attribute = string("data-empty");
+		bytes[6000] = 123;
+		check(host.get_attribute(input, ...attribute, 6000, 4) === -1 && bytes[6000] === 123,
+			"absent attribute");
+		check(host.toggle_attribute(input, ...attribute) && host.has_attribute(input, ...attribute) &&
+			read("get_attribute", input, ...attribute) === "", "empty attribute");
+		host.set_id(input, ...string("field"));
+		check(read("get_id", input) === "field" && host.matches(input, ...string("#field")),
+			"element identity");
+		const copy = host.clone_node(input, 0);
+		host.set_id(copy, ...string("copy"));
+		host.append_child(form, copy);
+		const first = host.first_child_element(form);
+		const last = host.last_child_element(form);
+		const parent = host.parent_element(copy);
+		const next = host.next_element(first);
+		const previous = host.previous_element(last);
+		const closest = host.closest(last, ...string("form"));
+		check(host.is_connected(last) && host.child_count(closest) === 2 &&
+			host.contains_node(parent, first) && !host.previous_element(first) &&
+			read("get_id", next) === "copy" && read("get_id", previous) === "field",
+			"DOM traversal");
+		host.remove_child(form, copy);
+		check(!host.is_connected(last) && host.child_count(parent) === 1, "detached clone");
+		for (const id of [copy, first, last, parent, next, previous, closest]) host.release(id);
+
+		const color = string("color");
+		const computed = host.computed_style(input);
+		host.set_style(input, ...color, ...string("red"));
+		check(read("get_style", input, ...color) === "red" &&
+			read("computed_property", computed, ...color) === "rgb(255, 0, 0)", "live style");
+		host.release(computed);
+		check(host.offset_width(input) === element.offsetWidth &&
+			host.client_height(input) === element.clientHeight, "layout");
+
+		host.set_required(input, 1);
+		check(host.get_required(input) && host.will_validate(input) && !host.check_validity(input),
+			"required control");
+		host.set_required(input, 0);
+		host.set_custom_validity(input, ...string("Invalid ✓"));
+		check(read("validation_message", input) === "Invalid ✓", "custom validation");
+		host.set_custom_validity(input, ...string(""));
+		host.set_value(input, ...string("a😀b"));
+		host.set_selection_range(input, 1, 3);
+		check(element.selectionStart === 1 && element.selectionEnd === 3, "UTF-16 selection");
+		element.type = "number";
+		host.set_value_number(input, 4);
+		host.step_up(input, 3);
+		check(host.get_value_number(input) === 7, "numeric step");
+		element.type = "text";
+		host.reset_form(form);
 		host.set_disabled(input, 1);
 		check(host.get_disabled(input) && element.disabled, "disabled");
 		host.set_disabled(input, 0);
@@ -159,21 +217,25 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 			host.prevent_default(event);
 			host.stop_propagation(event);
 			if (token === 1) target = host.event_target(event);
-			if (token === 2) seen.push(host.event_key(event, 5000, 4), bytes[5000]);
+			if (token === 2) seen.push(host.event_key(event, 5000, 4), bytes[5000],
+				read("event_code", event), host.ctrl_key(event), host.default_prevented(event));
 			if (token === 3) seen.push(host.pointer_id(event), host.client_x(event),
-				host.client_y(event), host.event_button(event));
+				host.client_y(event), host.event_button(event), read("pointer_type", event),
+				host.pointer_pressure(event));
+			if (token === 5) seen.push(read("event_type", event), host.delta_y(event), host.delta_mode(event));
 		};
-		const listeners = ["input", "keydown", "pointerdown", "submit"].map((type, i) =>
+		const listeners = ["input", "keydown", "pointerdown", "submit", "wheel"].map((type, i) =>
 			host.on_event(i === 3 ? form : input, ...string(type), i + 1));
 		element.dispatchEvent(new Event("input"));
-		check(!element.dispatchEvent(new KeyboardEvent("keydown", { key: "é", cancelable: true })),
+		check(!element.dispatchEvent(new KeyboardEvent("keydown", { key: "é", code: "KeyE", ctrlKey: true, cancelable: true })),
 			"prevent default");
 		element.dispatchEvent(new PointerEvent("pointerdown",
-			{ pointerId: 7, clientX: 12, clientY: 23, button: 1 }));
+			{ pointerId: 7, pointerType: "pen", pressure: 0.5, clientX: 12, clientY: 23, button: 1 }));
 		host.request_submit(form);
+		element.dispatchEvent(new WheelEvent("wheel", { deltaY: 3, deltaMode: 1 }));
 		for (const listener of listeners) host.release(listener);
 		element.dispatchEvent(new Event("input"));
-		check(seen.join() === "1,2,2,195,3,7,12,23,1,4", "event payloads " + seen);
+		check(seen.join() === "1,2,2,195,KeyE,1,1,3,7,12,23,1,pen,0.5,4,5,wheel,3,1", "event payloads " + seen);
 		let stale = false;
 		try { host.event_target(expired); } catch (error) { stale = error instanceof RangeError; }
 		check(stale && target !== input && !host.get_disabled(target), "event lifetime");
@@ -184,7 +246,8 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		const path = host.create_svg_element(...string("path"));
 		host.set_attribute(path, ...string("d"), ...string("M0 0 L3 4"));
 		host.append_child(svg, path);
-		check(host.path_length(path) === 5, "SVG geometry");
+		check(host.path_length(path) === 5 && Math.abs(host.path_x(path, 2.5) - 1.5) < 0.001 &&
+			Math.abs(host.path_y(path, 2.5) - 2) < 0.001, "SVG geometry");
 		host.release(path);
 		host.release(svg);
 
@@ -207,11 +270,24 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		host.set_font(ctx, ...string("20px sans-serif"));
 		check(host.measure_text(ctx, ...string("Hello")) > 0, "text metrics");
 		host.fill_text(ctx, ...string("Hello"), 10, 60);
+		host.set_transform(ctx, 1, 0, 0, 1, 20, 20);
+		host.begin_path(ctx);
+		host.ellipse(ctx, 0, 0, 10, 5, 0, 0, Math.PI * 2, 0);
+		check(host.point_in_path(ctx, 20, 20) && !host.point_in_path(ctx, 0, 0) &&
+			host.point_in_stroke(ctx, 30, 20), "transformed ellipse");
+		host.reset_transform(ctx);
+		host.set_image_smoothing(ctx, 0);
+		host.set_alpha(ctx, 0.5);
+		check(!host.get_image_smoothing(ctx) && host.get_alpha(ctx) === 0.5, "drawing state");
+		host.draw_image_region(ctx, canvas, 20, 0, 10, 10, 50, 0, 10, 10);
+		host.read_pixel(ctx, 51, 1, 5000);
+		check(bytes[5000] > bytes[5002] && Math.abs(bytes[5003] - 128) <= 1, "cropped image");
 		host.release(ctx);
 		host.release(canvas);
 
 		check(host.viewport_width() === innerWidth && host.viewport_height() === innerHeight &&
-			host.pixel_ratio() === devicePixelRatio, "viewport");
+			host.pixel_ratio() === devicePixelRatio && host.scroll_x() === scrollX &&
+			host.scroll_y() === scrollY, "viewport");
 		const ticks = [];
 		exports.timer = token => {
 			ticks.push(token);
@@ -228,21 +304,31 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 	async function checkCallbacks() {
 		const env = createHost(() => instance.exports);
 		const { instance } = await WebAssembly.instantiateStreaming(fetch("callbacks.wasm"), { env });
-		instance.exports.start();
 		const input = document.querySelector("#source");
-		input.value = "café ✓";
-		input.dispatchEvent(new Event("input"));
-		input.value = "ignored";
-		input.dispatchEvent(new Event("input"));
-		check(document.querySelector("#echo").textContent === "café ✓", "Wasm input echo");
-		// Browser timers can advance before the first paint in headless mode.
-		await new Promise(resolve => requestAnimationFrame(resolve));
-		check(document.querySelector("#animation").textContent === "frame", "Wasm frame");
-		for (let i = 0; i < 100; i++) {
-			if (document.querySelector("#task").textContent === "timer") return;
-			await new Promise(resolve => setTimeout(resolve, 25));
+		const echo = document.querySelector("#echo");
+		const alternate = document.querySelector("#alternate");
+		const animation = document.querySelector("#animation");
+		const task = document.querySelector("#task");
+		// Run sequentially so each one-shot subscription and schedule is released.
+		for (const selector of [null, "", "#alternate", "#alternate".padEnd(65)]) {
+			if (selector === null) input.removeAttribute("data-echo");
+			else input.setAttribute("data-echo", selector);
+			echo.textContent = alternate.textContent = animation.textContent = task.textContent = "";
+			instance.exports.start();
+			input.value = "café ✓";
+			input.dispatchEvent(new Event("input"));
+			input.value = "ignored";
+			input.dispatchEvent(new Event("input"));
+			check(echo.textContent === (selector === null ? "café ✓" : ""), "default echo");
+			check(alternate.textContent === (selector === "#alternate" ? "café ✓" : ""), "selected echo");
+			// Browser timers can advance before the first paint in headless mode.
+			await new Promise(resolve => requestAnimationFrame(resolve));
+			check(animation.textContent === "frame", "Wasm frame");
+			for (let i = 0; i < 100 && !task.textContent; i++) {
+				await new Promise(resolve => setTimeout(resolve, 25));
+			}
+			check(task.textContent === "timer", "Wasm timer");
 		}
-		throw new Error("Wasm timer");
 	}
 
 	async function checkConsumer() {

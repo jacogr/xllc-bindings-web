@@ -30,3 +30,31 @@ declare void @set_attribute(i32, ptr, i32, ptr, i32)
 
 ; Remove a named attribute if present.
 declare void @remove_attribute(i32, ptr, i32)
+
+; Read UTF-8 bytes. Missing attributes return -1 and empty values return zero.
+declare i32 @get_attribute(i32, ptr, i32, ptr, i32)
+declare i32 @has_attribute(i32, ptr, i32)
+declare i32 @toggle_attribute(i32, ptr, i32)
+declare i32 @get_text(i32, ptr, i32)
+declare i32 @get_tag_name(i32, ptr, i32)
+declare i32 @get_id(i32, ptr, i32)
+declare void @set_id(i32, ptr, i32)
+
+; Predicates return 0 or 1. Pass a valid node handle to contains_node.
+declare i32 @matches(i32, ptr, i32)
+declare i32 @contains_node(i32, i32)
+declare i32 @is_connected(i32)
+declare i32 @child_count(i32)
+
+; Each matching element is independently owned. Missing relatives return zero.
+declare i32 @closest(i32, ptr, i32)
+declare i32 @parent_element(i32)
+declare i32 @first_child_element(i32)
+declare i32 @last_child_element(i32)
+declare i32 @next_element(i32)
+declare i32 @previous_element(i32)
+
+; Clone returns an owned handle. Pass nonzero to copy descendants.
+declare i32 @clone_node(i32, i32)
+declare void @replace_child(i32, i32, i32)
+declare void @remove_child(i32, i32)

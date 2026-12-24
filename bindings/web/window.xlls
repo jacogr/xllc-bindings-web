@@ -11,3 +11,7 @@ declare i32 @set_interval(i32, i32)
 declare i32 @viewport_width()
 declare i32 @viewport_height()
 declare double @pixel_ratio()
+
+; Page scroll offsets in CSS pixels.
+declare double @scroll_x()
+declare double @scroll_y()

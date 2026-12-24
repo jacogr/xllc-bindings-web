@@ -22,3 +22,29 @@ declare i32 @event_key(i32, ptr, i32)
 declare i32 @touch_count(i32)
 declare double @touch_x(i32, i32)
 declare double @touch_y(i32, i32)
+
+; Event state during synchronous dispatch.
+declare i32 @event_type(i32, ptr, i32)
+declare i32 @event_cancelable(i32)
+declare i32 @event_bubbles(i32)
+declare i32 @default_prevented(i32)
+declare void @stop_immediate_propagation(i32)
+
+; Keyboard code, repeat and modifier state.
+declare i32 @event_code(i32, ptr, i32)
+declare i32 @event_repeat(i32)
+declare i32 @alt_key(i32)
+declare i32 @ctrl_key(i32)
+declare i32 @meta_key(i32)
+declare i32 @shift_key(i32)
+
+; Pointer properties and wheel deltas. Interpret deltas using delta_mode.
+declare i32 @pointer_type(i32, ptr, i32)
+declare double @pointer_pressure(i32)
+declare i32 @pointer_primary(i32)
+declare i32 @pointer_tilt_x(i32)
+declare i32 @pointer_tilt_y(i32)
+declare double @delta_x(i32)
+declare double @delta_y(i32)
+declare double @delta_z(i32)
+declare i32 @delta_mode(i32)

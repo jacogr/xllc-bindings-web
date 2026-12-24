@@ -63,13 +63,13 @@ The links give the exact XLLC declarations. All functions use the Wasm
 
 | Key | Operations |
 | --- | --- |
-| [web/dom](bindings/web/dom.xlls) | Document and descendant queries, HTML element creation, append, detach, text, attributes and disabled state |
-| [web/css](bindings/web/css.xlls) | Add, remove, toggle or test a class and set or remove inline styles and custom properties |
-| [web/html](bindings/web/html.xlls) | Form values, checked and disabled state, focus, blur, reset, validity and submit requests |
-| [web/events](bindings/web/events.xlls) | Clicks, named event subscriptions, targets, cancellation, propagation, mouse, pointer, touch and keyboard data |
-| [web/canvas](bindings/web/canvas.xlls) | 2D contexts, rectangles, paths, curves, arcs, fill, stroke, clipping, state, transforms, text, gradients, images and pixel reads |
-| [web/svg](bindings/web/svg.xlls) | SVG namespace creation and geometry length. Use DOM attributes for shapes, path data and transforms |
-| [web/window](bindings/web/window.xlls) | Animation frames, timeouts, intervals, viewport size and device pixel ratio |
+| [web/dom](bindings/web/dom.xlls) | Selectors, traversal, child mutation, cloning, text, IDs, attributes and disabled state |
+| [web/css](bindings/web/css.xlls) | Class tokens, inline properties, computed styles, element dimensions and scrolling |
+| [web/html](bindings/web/html.xlls) | Form values, numeric steps, selection, control state, focus, validation, reset and submit requests |
+| [web/events](bindings/web/events.xlls) | Clicks, named event subscriptions, targets, cancellation, propagation, mouse, wheel, pointer, touch and keyboard data |
+| [web/canvas](bindings/web/canvas.xlls) | 2D contexts, rectangles, paths, ellipses, hit tests, clipping, state, transforms, shadows, text, gradients, image regions and pixel reads |
+| [web/svg](bindings/web/svg.xlls) | SVG namespace creation, geometry length and points along paths. Use DOM attributes for shapes, path data and transforms |
+| [web/window](bindings/web/window.xlls) | Animation frames, timeouts, intervals, viewport size, scroll position and device pixel ratio |
 | [web/console](bindings/web/console.xlls) | Log, warning and error messages |
 | [web/handles](bindings/web/handles.xlls) | Release owned references and cancel subscriptions or scheduled work |
 
@@ -81,9 +81,13 @@ are pairs of offsets and UTF-8 byte lengths excluding a terminator. The
 host decodes synchronously from current memory, retains no borrowed bytes
 and throws on invalid UTF-8 or out-of-range reads.
 
-`get_value(control, destination, capacity)` and
-`event_key(event, destination, capacity)` return the required UTF-8 byte
-count. Query with zero capacity. A short buffer stays untouched. A large
+String reads such as `get_value(control, destination, capacity)` and
+`event_key(event, destination, capacity)` take the destination and capacity
+last and return the required UTF-8 byte count. A missing attribute returns
+`-1` from `get_attribute` and leaves the buffer untouched. An empty attribute
+returns zero. Test for a negative result before using it as a length.
+
+Query with zero capacity. A short buffer stays untouched. A large
 enough buffer receives exactly that many bytes without a terminator.
 Check the returned count again in case a control changed between calls.
 
@@ -96,6 +100,24 @@ zero. Pass the correct kind to each operation. Release each owned handle
 once or retain it for the page lifetime. Zero is safe to release. Stale
 IDs throw and are never reused. Moving, detaching or releasing an element
 does not cancel listeners. Release the subscription to unsubscribe.
+
+Traversal functions such as `parent_element` and `closest` return zero for
+a missing relative or an owned handle on success. Release each successful
+lookup even when another handle refers to the same element. Use
+`replace_child(parent, replacement, old)` or `remove_child(parent, child)`
+without transferring ownership.
+
+### Styles and controls
+
+Read inline declarations with `get_style`. Call `computed_style(element)`
+once to obtain a live style handle. Pass that handle to
+`computed_property(style, name, name_length, destination, capacity)` and
+release it when done. Layout and scroll measurements use CSS pixels.
+
+Use `set_selection_range(control, start, end)` with UTF-16 code unit
+offsets. The end is exclusive. Numeric inputs can return NaN from
+`get_value_number`. Pass an empty string to `set_custom_validity` to clear
+a custom error.
 
 ### Callback exports
 
@@ -114,6 +136,8 @@ Events are synchronous. The event handle is borrowed only during
 reference that can outlive dispatch. Use the accessor for the registered
 event type. Mouse and pointer coordinates are viewport CSS pixels. Touch
 indices address the active touches from zero to `touch_count - 1`.
+Read wheel deltas with `delta_x`, `delta_y` and `delta_z`. The value of
+`delta_mode` selects pixels (0), lines (1) or pages (2).
 Listeners allow `prevent_default` on cancelable events. A timer or frame
 handle must be released even after a one-shot callback fires. Releasing
 a pending request cancels it.
@@ -124,13 +148,16 @@ Canvas calls take the context handle first. Use radians for angles and
 0 through 1 for alpha and gradient stops. Assigning a gradient retains
 its style in the context after you release the gradient handle.
 `draw_image` accepts a loaded image or canvas handle and a destination
-rectangle. `read_pixel(context, x, y, destination)` writes four RGBA
+rectangle. For `draw_image_region`, pass the source rectangle before the
+destination rectangle. Each uses x, y, width and height in that order.
+`read_pixel(context, x, y, destination)` writes four RGBA
 bytes. Browser restrictions on reading cross-origin images still apply.
 
 For SVG, call `create_svg_element` for every node, including the root.
 Use local names like `svg`, `circle` and `path`. Set `viewBox`, `d`,
 `transform` or other attributes with `set_attribute`, then attach the
 nodes with `append_child`. `path_length` returns geometry length in user units.
+Use `path_x` and `path_y` with the same distance to sample a point.
 
 ## Verify the consumer
 
