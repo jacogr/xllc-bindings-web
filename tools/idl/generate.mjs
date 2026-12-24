@@ -88,6 +88,16 @@ function generate(name, owner, path, policy = {}) {
 		return variable;
 	}
 
+	// Validate the receiver and convert Wasm inputs before begin allocates a
+	// request. Keep browser property access and invocation inside its callback.
+	const setup = [];
+	function prepare(expression) {
+		if (!policy.promise) return expression;
+		const local = "v" + setup.length;
+		setup.push("const " + local + " = " + expression + ";");
+		return local;
+	}
+
 	function input(idl) {
 		let type = idl.idlType;
 		if (idl.union) {
@@ -105,7 +115,7 @@ function generate(name, owner, path, policy = {}) {
 		return arg(scalar(type));
 	}
 
-	let expr = globals.get(owner) ?? "entry(" + arg("i32") + ").value";
+	let expr = globals.get(owner) ?? prepare("entry(" + arg("i32") + ").value");
 	const [selector, fieldPath] = path.split(" ");
 	const mode = fieldPath ? selector : "call";
 	const parts = (fieldPath ?? selector).split(".");
@@ -140,7 +150,7 @@ function generate(name, owner, path, policy = {}) {
 				operands.push(input(a.idlType));
 			}
 		}
-		expr += "(" + operands.join(", ") + ")";
+		expr += "(" + operands.map(prepare).join(", ") + ")";
 		if (policy.promise) {
 			assert.equal(op.idlType.generic, "Promise", name);
 			assert.equal(op.idlType.idlType[0].idlType, policy.promise, name);
@@ -183,9 +193,10 @@ function generate(name, owner, path, policy = {}) {
 		output = "double";
 	} else output = scalar(result);
 
+	const body = [...setup, (output === "void" ? "" : "return ") + expr + ";"];
 	return {
 		declaration: "declare " + output + " @" + name + "(" + types.join(", ") + ")",
-		method: name + "(" + args.join(", ") + ") { " + (output === "void" ? "" : "return ") + expr + "; }",
+		method: name + "(" + args.join(", ") + ") { " + body.join(" ") + " }",
 		arity: args.length
 	};
 }

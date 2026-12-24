@@ -7,9 +7,9 @@ function check(condition, message) {
 	if (!condition) throw new Error(message);
 }
 
-function rejectsHandle(action) {
-	try { action(); } catch (error) { if (error instanceof RangeError) return; throw error; }
-	throw new Error("Expected invalid or incomplete handle");
+function throwsSync(action, type = RangeError) {
+	try { action(); } catch (error) { if (error instanceof type) return; throw error; }
+	throw new Error("Expected synchronous " + type.name);
 }
 
 // Exercise browser APIs with a fresh module instance and no shared state.
@@ -69,9 +69,16 @@ export async function checkServices() {
 		try { noCallback.clipboard_write_text(...put("unused"), 0); }
 		catch (error) { missing = error instanceof TypeError; }
 		check(missing && written === undefined, "missing export before side effects");
+		// Invalid ABI inputs throw before starting any request or browser operation.
+		new Uint8Array(memory.buffer)[0] = 0xff;
+		throwsSync(() => host.clipboard_write_text(0, 1, 99), TypeError);
+		throwsSync(() => host.fetch_get(0, 1, 99), TypeError);
+		throwsSync(() => host.clipboard_write_text(memory.buffer.byteLength, 1, 99));
+		await Promise.resolve();
+		check(written === undefined && !completions.length, "invalid text started a request");
 		const write = host.clipboard_write_text(...put("π ✓"), 1);
 		check(written === "π ✓" && !completions.length, "gesture timing");
-		rejectsHandle(() => host.request_bytes(write, 0, 0));
+		throwsSync(() => host.request_bytes(write, 0, 0));
 		await expect(1, write);
 		check(host.request_bytes(write, 0, 0) === -1, "void result");
 		host.release(write);
@@ -80,7 +87,7 @@ export async function checkServices() {
 		await expect(2, request);
 		check(read("request_bytes", request) === "π ✓", "clipboard read");
 		host.release(request);
-		rejectsHandle(() => host.request_bytes(request, 0, 0));
+		throwsSync(() => host.request_bytes(request, 0, 0));
 		// Tokens can repeat. Resolve two concurrent requests in reverse order.
 		const pending = [];
 		clipboard.readText = () => new Promise(resolve => pending.push(resolve));
@@ -145,6 +152,7 @@ export async function checkServices() {
 
 	// Silent mono PCM at 8 kHz for 10 ms. No connection to the speakers.
 	const context = host.audio_context();
+	throwsSync(() => host.audio_decode(context, memory.buffer.byteLength, 1, 99));
 	const oscillator = host.audio_oscillator(context);
 	const frequency = host.audio_frequency(oscillator);
 	const gain = host.audio_gain_node(context);
@@ -168,5 +176,7 @@ export async function checkServices() {
 	const close = host.audio_close(context, 8);
 	await expect(8, close);
 	for (const id of [source, buffer, frequency, oscillator, gain, close, context]) host.release(id);
+	throwsSync(() => host.audio_resume(context, 99));
+	await Promise.resolve();
 	check(!completions.length, "unexpected callback");
 }

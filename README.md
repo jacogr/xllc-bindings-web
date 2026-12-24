@@ -164,6 +164,10 @@ return zero. Browser access and quota exceptions propagate to the caller.
 Use the same protocol for clipboard operations and the asynchronous audio
 methods. No additional compiler support is needed.
 
+Invalid UTF-8, out-of-bounds inputs and stale handles throw synchronously
+before a request exists. These calls never deliver a completion. Browser
+exceptions and rejected promises both deliver a failure asynchronously.
+
 1. Export `void @web_complete(i32 token, i32 request, i32 status)`.
    The host checks for the export before starting the operation.
 2. Pass an application token as the last argument to the import. The call
