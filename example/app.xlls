@@ -1,79 +1,57 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&import <web/dom> { @query_selector, @set_text, @create_element, @append_child, @set_attribute }
-&import <web/canvas> { @context_2d, @set_fill_style, @clear_rect, @fill_rect }
-&import <web/css> { @toggle_class }
-&import <web/events> { @on_click }
-&import <web/handles> { @release }
-
-%Bytes = &struct { data: ptr, len: i64 }
-@label = internal global i32 0
-@context = internal global i32 0
-
-; Pass literal slices as two wasm32 arguments.
-define internal i32 @find(%Bytes %selector) {
-	%length = trunc i64 %selector/len to i32
-	&ret @query_selector(%selector/data, %length)
+&import <web/typed> { %WebElement, %WebContext2D, @web.release_element }
+&import <web/typed/dom> {
+	@web.query_selector, @web.set_text, @web.create_element, @web.append_child, @web.set_attribute
 }
+&import <web/typed/canvas> { @web.context_2d, @web.set_fill_style, @web.clear_rect, @web.fill_rect }
+&import <web/typed/css> { @web.toggle_class }
+&import <web/typed/events> { @web.on_click }
 
-; Slice lengths count the UTF-8 bytes in the arrows automatically.
-define internal void @show(%Bytes %text) {
-	%id = load i32, ptr @label
-	%length = trunc i64 %text/len to i32
-	@set_text(%id, %text/data, %length)
-	ret void
-}
-
-; Create the control off-document and publish it after subscribing.
-define internal void @add_button(%Bytes %tag, %Bytes %caption, %Bytes %name, %Bytes %value) {
-	%parent = @find(&"#controls")
-	%tag_len = trunc i64 %tag/len to i32
-	%button = @create_element(%tag/data, %tag_len)
-	%caption_len = trunc i64 %caption/len to i32
-	@set_text(%button, %caption/data, %caption_len)
-	%name_len = trunc i64 %name/len to i32
-	%value_len = trunc i64 %value/len to i32
-	@set_attribute(%button, %name/data, %name_len, %value/data, %value_len)
-	%listener = @on_click(%button, 1)
-	@append_child(%parent, %button)
-	@release(%button)
-	@release(%parent)
-	ret void
-}
+@label = internal global %WebElement zeroinitializer
+@context = internal global %WebContext2D zeroinitializer
 
 ; Keep the label, drawing context and subscription for the page lifetime.
 define void @start() {
-	%output = @find(&"output")
-	store i32 %output, ptr @label
-	%canvas = @find(&"canvas")
-	%ctx = @context_2d(%canvas)
-	@release(%canvas)
-	&if icmp eq i32 %ctx, 0 {
-		@show(&"Canvas unavailable")
+	%output = @web.query_selector(&"output")
+	store %WebElement %output, ptr @label
+	%canvas = @web.query_selector(&"canvas")
+	%ctx = @web.context_2d(%canvas)
+	@web.release_element(%canvas)
+	&if icmp eq i32 %ctx/id, 0 {
+		@web.set_text(%output, &"Canvas unavailable")
 		ret void
 	}
-	store i32 %ctx, ptr @context
-	@set_fill_style(%ctx, &z"#006c68", 7)
-	@add_button(&"button", &"Move", &"aria-controls", &"marker")
-	@show(&"Ready")
+	store %WebContext2D %ctx, ptr @context
+	@web.set_fill_style(%ctx, &"#006c68")
+
+	%parent = @web.query_selector(&"#controls")
+	%button = @web.create_element(&"button")
+	@web.set_text(%button, &"Move")
+	@web.set_attribute(%button, &"aria-controls", &"marker")
+	%listener = @web.on_click(%button, 1)
+	@web.append_child(%parent, %button)
+	@web.release_element(%button)
+	@web.release_element(%parent)
+	@web.set_text(%output, &"Ready")
 	ret void
 }
 
 ; Alternate the marker and its label on each button press.
 define void @click(i32 %token) {
 	&if icmp ne i32 %token, 1 { ret void }
-	%canvas = load i32, ptr @context
-	%output = load i32, ptr @label
-	%left = @toggle_class(%output, &z"left", 4)
+	%canvas: %WebContext2D = load %WebContext2D, ptr @context
+	%output: %WebElement = load %WebElement, ptr @label
+	%left = @web.toggle_class(%output, &"left")
 
-	@clear_rect(%canvas, 0.0, 0.0, 240.0, 64.0)
+	@web.clear_rect(%canvas, 0.0, 0.0, 240.0, 64.0)
 	&if icmp ne i32 %left, 0 {
-		@show(&"\E2\86\90 Left")
-		@fill_rect(%canvas, 8.0, 8.0, 48.0, 48.0)
+		@web.set_text(%output, &"\E2\86\90 Left")
+		@web.fill_rect(%canvas, 8.0, 8.0, 48.0, 48.0)
 	} &else {
-		@show(&"Right \E2\86\92")
-		@fill_rect(%canvas, 184.0, 8.0, 48.0, 48.0)
+		@web.set_text(%output, &"Right \E2\86\92")
+		@web.fill_rect(%canvas, 184.0, 8.0, 48.0, 48.0)
 	}
 	ret void
 }

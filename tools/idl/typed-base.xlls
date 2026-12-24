@@ -1,0 +1,54 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+; Reject a fabricated slice that would silently wrap at the wasm32 boundary.
+declare void @llvm.trap()
+define i32 @web.byte_count(%WebString %text) {
+	&if icmp ugt i64 %text/len, 4294967295 {
+		call void @llvm.trap()
+		unreachable
+	}
+	&ret trunc i64 %text/len to i32
+}
+
+; Events and completion results are borrowed only during their callbacks.
+define %WebEvent @web.borrow_event(i32 %id) {
+	%event: %WebEvent = insertvalue %WebEvent zeroinitializer, i32 %id, 0
+	&ret %event
+}
+
+%WebResume = &alias ptr(void (%WebResult, ptr))
+%WebPending = &struct { id: i32, resume: %WebResume, state: ptr }
+
+; Clear the slot before calling the host. A zero slot is idle.
+define void @web.cancel(ptr(%WebPending) %slot) {
+	%previous: %WebPending = load %WebPending, ptr %slot
+	%slot[] = zeroinitializer
+	&if icmp ne i32 %previous/id, 0 { @release(%previous/id) }
+	&ret
+}
+
+; Transfer one owned request into the slot. Replacement cancels its predecessor.
+define void @web.then(ptr(%WebPending) %slot, %WebRequest %request, %WebResume %resume, ptr %state) {
+	&if icmp ne i32 %slot[]/id, %request/id { @web.cancel(%slot) }
+	%slot[]/id = %request/id
+	%slot[]/resume = %resume
+	%slot[]/state = %state
+	&ret
+}
+
+; Claim by ID, never by token. Detach first so resume can reuse or cancel this slot.
+define i1 @web.dispatch(ptr(%WebPending) %slot, i32 %token, i32 %id, i32 %status) {
+	&if icmp eq i32 %id, 0 { &ret false }
+	&if icmp ne i32 %slot[]/id, %id { &ret false }
+	%pending: %WebPending = load %WebPending, ptr %slot
+	%slot[] = zeroinitializer
+	&defer @release(%id)
+	~result: %WebResult = zeroinitializer
+	~result/id = %id
+	~result/token = %token
+	~result/status = %status
+	%resume: %WebResume = extractvalue %WebPending %pending, 1
+	%resume(~result, %pending/state)
+	&ret true
+}

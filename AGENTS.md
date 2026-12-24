@@ -21,5 +21,6 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 ## Binding changes
 
 - Edit `tools/idl/surface.mjs` for selections, ABI policies and declaration comments. Keep custom methods and shared host logic in `tools/idl/web.js.in`.
-- Follow [the generator workflow](tools/idl/README.md). Run `make generate` and commit the affected `bindings/web/*.xlls` and `runtime/web.js` with their sources. Run `make generate-test` and the consumer checks before review.
+- Keep handle families and custom signatures in `tools/idl/typed.mjs` and continuation helpers in `tools/idl/typed-base.xlls`.
+- Follow [the generator workflow](tools/idl/README.md). Run `make generate` and commit the affected providers under `bindings/web/` and `runtime/web.js` with their sources. Run `make generate-test` and the consumer checks before review.
 - For CI parity, follow [Reproducing CI](README.md#reproducing-ci). Keep the nightly pointer resolution and verification together. Use an absolute compiler path in the consumer build.

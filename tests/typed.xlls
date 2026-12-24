@@ -1,0 +1,90 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <web/typed> {
+	%WebPending, %WebResult, %WebString, %WebSubscription, @web.then, @web.cancel, @web.dispatch,
+	@web.release_element, @web.borrow_event, @web.release_subscription
+}
+&import <web/typed/dom> { @web.query_selector, @web.set_text }
+&import <web/typed/events> { @web.event_target, @web.on_event }
+&import <web/typed/fetch> { @web.fetch_get, @web.fetch_status }
+&import <web/typed/async> { @web.request_bytes, @web.request_error }
+
+@left = internal global %WebPending zeroinitializer
+@right = internal global %WebPending zeroinitializer
+@cancelled = internal global %WebPending zeroinitializer
+@listener = internal global %WebSubscription zeroinitializer
+@phase = internal global i32 0
+
+; User data must outlive the operation. No stack pointer or Event crosses the turn.
+define void @start() {
+	%button = @web.query_selector(&"#typed-event")
+	%sub = @web.on_event(%button, &"click", 1)
+	store %WebSubscription %sub, ptr @listener
+	@web.release_element(%button)
+	@web.then(@cancelled, @web.fetch_get(&"/cancel", 7), @unexpected, null)
+	@web.cancel(@cancelled)
+	@web.cancel(@cancelled)
+	@web.then(@left, @web.fetch_get(&"/replace", 7), @unexpected, null)
+	@web.then(@left, @web.fetch_get(&"/left", 7), @first, @phase)
+	@web.then(@right, @web.fetch_get(&"/right", 7), @failed, null)
+	ret void
+}
+
+; Only the acquired target and subscription are owned.
+define void @web_event(i32 %token, i32 %id) {
+	%event = @web.borrow_event(%id)
+	%target = @web.event_target(%event)
+	@web.set_text(%target, &"clicked")
+	@web.release_element(%target)
+	%sub: %WebSubscription = load %WebSubscription, ptr @listener
+	@web.release_subscription(%sub)
+	ret void
+}
+
+define internal void @unexpected(%WebResult %result, ptr %state) {
+	unreachable
+}
+
+; The slot is already idle here. The next request survives this callback's cleanup.
+define internal void @first(%WebResult %result, ptr %state) {
+	&if icmp ne i32 %result/status, 0 { ret void }
+	&if icmp ne i32 %result/token, 7 { ret void }
+	&if icmp ne i32 &(@web.fetch_status(%result)), 200 { ret void }
+	store i32 42, ptr %state
+	@web.then(@left, @web.fetch_get(&"/next", 8), @next, %state)
+	ret void
+}
+
+define internal void @next(%WebResult %result, ptr %state) {
+	%value = load i32, ptr %state
+	&if icmp ne i32 %value, 42 { ret void }
+	&if icmp ne i32 %result/token, 8 { ret void }
+	%bytes = alloca [64 x i8], align 1
+	%size = @web.request_bytes(%result, %bytes, 64)
+	&if icmp ugt i32 %size, 64 { ret void }
+	%output = @web.query_selector(&"#typed")
+	~text: %WebString = zeroinitializer
+	~text/data = %bytes
+	~text/len = zext i32 %size to i64
+	@web.set_text(%output, ~text)
+	@web.release_element(%output)
+	ret void
+}
+
+define internal void @failed(%WebResult %result, ptr %state) {
+	&if icmp ne i32 %result/status, 1 { ret void }
+	%bytes = alloca [64 x i8], align 1
+	%size = @web.request_error(%result, %bytes, 64)
+	&if icmp ugt i32 %size, 64 { ret void }
+	%output = @web.query_selector(&"#failure")
+	@web.set_text(%output, &"handled")
+	@web.release_element(%output)
+	ret void
+}
+
+define void @web_complete(i32 %token, i32 %request, i32 %status) {
+	&if @web.dispatch(@left, %token, %request, %status) { ret void }
+	&if @web.dispatch(@right, %token, %request, %status) { ret void }
+	ret void
+}

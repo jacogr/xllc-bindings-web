@@ -7,14 +7,15 @@ WASM_LD ?= wasm-ld
 WEB ?= .
 APP ?= example
 RECIPE := $(lastword $(MAKEFILE_LIST))
-BINDINGS = $(wildcard $(WEB)/bindings/web/*.xlls)
+BINDINGS = $(wildcard $(WEB)/bindings/web/*.xlls $(WEB)/bindings/web/typed/*.xlls)
 
 .PHONY: all serve
 all: build/app.wasm build/index.html build/web.js
 
 build/app.ll: $(APP)/app.xlls $(BINDINGS) $(RECIPE)
 build/callbacks.ll: tests/callbacks.xlls $(BINDINGS) $(RECIPE)
-build/app.ll build/callbacks.ll:
+build/typed.ll: tests/typed.xlls $(BINDINGS) $(RECIPE)
+build/app.ll build/callbacks.ll build/typed.ll:
 	mkdir -p build
 	$(XLLC) expand $< --target=wasm32-unknown-unknown -I $(WEB)/bindings -o $@
 
@@ -34,12 +35,13 @@ serve: all
 
 # Exercise the package from a consumer with only XLLC and HTML sources.
 .PHONY: consumer
-consumer: build/callbacks.wasm
+consumer: build/callbacks.wasm build/typed.wasm
 	mkdir -p build/consumer
 	cp example/app.xlls example/index.html build/consumer/
 	$(MAKE) -C build/consumer -f ../../Makefile WEB=../.. APP=.
 	python3 tests/catalogue.py "$(XLLC)"
-	cp tests/check.html tests/runtime.js tests/services.js build/callbacks.wasm build/consumer/build/
+	$(CLANG) --target=wasm32-unknown-unknown -Werror -c build/typed-catalogue.ll -o build/typed-catalogue.o
+	cp tests/check.html tests/runtime.js tests/services.js tests/typed.js build/callbacks.wasm build/typed.wasm build/consumer/build/
 
 # Maintainers only. Applications consume the checked-in providers and host.
 .PHONY: idl-setup generate generate-check generate-test
