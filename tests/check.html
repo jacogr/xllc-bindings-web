@@ -12,10 +12,12 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 <output id="echo"></output>
 <output id="alternate"></output>
 <output id="animation"></output>
+<output id="caught"></output>
 <output id="download"></output>
 <output id="task"></output>
 <iframe src="index.html" title="Consumer"></iframe>
 <script type="module">
+	import { checkRuntime } from "./runtime.js";
 	import { checkServices } from "./services.js";
 	import { createHost } from "./web.js";
 
@@ -317,7 +319,10 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 			if (selector === null) input.removeAttribute("data-echo");
 			else input.setAttribute("data-echo", selector);
 			echo.textContent = alternate.textContent = animation.textContent = task.textContent = download.textContent = "";
+			const caught = document.querySelector("#caught");
+			caught.textContent = "";
 			instance.exports.start();
+			check(caught.textContent === "SyntaxError", "Wasm error recovery");
 			input.value = "café ✓";
 			input.dispatchEvent(new Event("input"));
 			input.value = "ignored";
@@ -333,6 +338,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 			check(task.textContent === "timer", "Wasm timer");
 			check(download.textContent === "fetched", "Wasm fetch completion");
 		}
+		env.web_dispose();
 	}
 
 	async function checkConsumer() {
@@ -367,6 +373,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		checkElements();
 		await checkCatalogue();
 		await checkServices();
+		await checkRuntime();
 		await checkCallbacks();
 		await checkConsumer();
 		report.textContent = "PASS";

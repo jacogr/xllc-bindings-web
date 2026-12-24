@@ -6,7 +6,8 @@
 &import <web/html> { @get_value }
 &import <web/window> { @request_frame, @set_timeout }
 &import <web/handles> { @release }
-&import <web/fetch> { @fetch_get, @fetch_status }
+&import <web/runtime> { @web_try, @web_error_name }
+&import <web/fetch> { @fetch_get, @fetch_status, @fetch_limits }
 &import <web/async> { @request_bytes }
 &import <web/console> { @console_log }
 
@@ -16,6 +17,17 @@
 @timeout = internal global i32 0
 
 define void @start() {
+	; A malformed selector reports SyntaxError. Continue running in the same instance.
+	@web_try()
+	%invalid = @query_selector(&z"[", 1)
+	&if icmp ne i32 %invalid, 0 { ret void }
+	%name = alloca [32 x i8], align 1
+	%length = @web_error_name(%name, 32)
+	&if icmp ule i32 %length, 32 {
+		%error = @query_selector(&z"#caught", 7)
+		@set_text(%error, %name, %length)
+		@release(%error)
+	}
 	%input = @query_selector(&z"#source", 7)
 	%listener = @on_event(%input, &z"input", 5, 11)
 	store i32 %listener, ptr @subscription
@@ -24,6 +36,7 @@ define void @start() {
 	store i32 %request, ptr @animation
 	%task = @set_timeout(13, 0)
 	store i32 %task, ptr @timeout
+	@fetch_limits(7, 30000)
 	%transfer = @fetch_get(&z"data:,fetched", 13, 14)
 	store i32 %transfer, ptr @download
 	ret void

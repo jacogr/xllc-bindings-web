@@ -71,6 +71,7 @@ The links give the exact XLLC declarations. All functions use the Wasm
 | [web/svg](bindings/web/svg.xlls) | SVG namespace creation, geometry length and points along paths. Use DOM attributes for shapes, path data and transforms |
 | [web/window](bindings/web/window.xlls) | Animation frames, timeouts, intervals, viewport size, scroll position and device pixel ratio |
 | [web/console](bindings/web/console.xlls) | Log, warning and error messages |
+| [web/runtime](bindings/web/runtime.xlls) | One-call DOM exception recovery and module disposal |
 | [web/storage](bindings/web/storage.xlls) | Local and session storage, keys and UTF-8 values |
 | [web/async](bindings/web/async.xlls) | Completed request bytes, errors and object handles |
 | [web/clipboard](bindings/web/clipboard.xlls) | Read and write text |
@@ -148,13 +149,65 @@ Listeners allow `prevent_default` on cancelable events. A timer or frame
 handle must be released even after a one-shot callback fires. Releasing
 a pending timer or frame cancels it.
 
+### Recovering from browser errors
+
+Calls normally propagate synchronous exceptions. To recover from a
+browser `DOMException`, call `web_try()` immediately before the import.
+It clears the previous error and protects one call on that instance.
+A caught exception produces zero for a numeric return and no result for
+a void call. Check the error even when zero could be a valid result.
+
+```llvm
+&import <web/runtime> { @web_try, @web_error_name }
+&import <web/storage> { @storage_set }
+
+; Return true if the browser accepted the write.
+define i1 @save(i32 %store) {
+	@web_try()
+	@storage_set(%store, &z"theme", 5, &z"dark", 4)
+	%name = alloca [64 x i8], align 1
+	%size = @web_error_name(%name, 64)
+	&ret icmp eq i32 %size, -1
+}
+```
+
+`web_error_name` and `web_error_message` follow the string read convention.
+They return -1 when the protected call succeeded. For example, a quota
+failure reports `QuotaExceededError`. Reading the error does not consume
+it. Read it before another `web_try`, including in a nested callback.
+Protect acquisition and mutation separately. The guard does not roll back
+effects, catch invalid handles or malformed memory inputs, or intercept
+asynchronous failures. Use `request_error` for those failures.
+
+### Shutting down an instance
+
+Call `web_dispose()` as the final import when the module is done. It
+invalidates all handles, removes listeners, cancels timers and frames,
+aborts pending fetches and suppresses future completions. It also starts
+closing every open audio context the host created, including contexts
+whose handles were released. Closing audio runs asynchronously. Disposal
+is safe to repeat. Other imports throw after disposal. Finish any deferred
+releases first. Disposal leaves DOM nodes and storage contents intact.
+
+The default loader disposes on failed startup or when the page is left
+without entering the browser's back/forward cache. For an application
+that mounts and unmounts modules, use the module API without a
+`data-wasm` attribute.
+
+```js
+import { load } from "./web.js";
+const dispose = await load("app.wasm");
+// On unmount
+dispose();
+```
+
 ### Storage
 
 `local_storage()` and `session_storage()` return owned browser storage
 handles. All storage operations are synchronous. Acquire the handle once,
 call `storage_get` or `storage_set` with a UTF-8 key, then release the
 handle. A missing item or out-of-range key returns -1. Empty strings
-return zero. Browser access and quota exceptions propagate to the caller.
+return zero. Use `web_try` to handle access and quota exceptions.
 `storage_clear` deletes **every key in that storage area**. Prefer
 `storage_remove` for individual keys.
 
@@ -167,6 +220,11 @@ methods. No additional compiler support is needed.
 Invalid UTF-8, out-of-bounds inputs and stale handles throw synchronously
 before a request exists. These calls never deliver a completion. Browser
 exceptions and rejected promises both deliver a failure asynchronously.
+
+Store continuation state explicitly in module-owned memory. Snapshot
+any borrowed event data before returning from the event handler. Keep
+the listener's lifetime independent of any requests it starts. Raw handle
+and token values cross the Wasm boundary as i32.
 
 1. Export `void @web_complete(i32 token, i32 request, i32 status)`.
    The host checks for the export before starting the operation.
@@ -207,7 +265,18 @@ activation. Handle denial through `request_error`. See the
 
 `fetch_get(url, length, token)` and
 `fetch_post(url, length, data, size, token)` use browser fetch defaults.
-POST sends raw bytes. The entire response is buffered before delivery.
+POST sends raw bytes. Each request defaults to **16 MiB** of decoded
+response bytes and a **30 second** deadline for headers and body together.
+Set `fetch_limits(max_bytes, timeout_ms)` with two positive i32 values
+before starting a request to change both defaults for that instance.
+Active requests retain their original limits.
+
+The host counts bytes from the response stream. It stops reading at the
+first chunk that would exceed the limit. Timeouts signal abort. Both
+failures deliver status 1 and an error description without partial bytes.
+The limit applies per response. POST inputs and total memory across
+concurrent requests are separate. Release each request promptly.
+
 Check `fetch_status` even on success. A 404 can return a readable body.
 Transport and body-read failures use status 1. See
 [Using Fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch).
@@ -261,7 +330,9 @@ exercises the callbacks, tests memory growth, handle lifetimes, forms,
 events and drawing, then clicks the example button in an iframe.
 [Service checks](tests/services.js) use temporary storage keys, a local
 GET, simulated clipboard and POST operations and silent audio decoding.
-They never read or write the system clipboard.
+They never read or write the system clipboard. [Runtime checks](tests/runtime.js)
+simulate quota failures, oversize and stalled response streams, teardown
+and failed initialization.
 
 ## Toolchain observations
 

@@ -4,6 +4,9 @@
 
 &binding web <web/fetch>
 
+; Set positive response bytes and timeout milliseconds for future transfers.
+declare void @fetch_limits(i32, i32)
+
 ; Pass a UTF-8 URL, optional POST bytes and a completion token. Release to abort.
 declare i32 @fetch_get(ptr, i32, i32)
 declare i32 @fetch_post(ptr, i32, ptr, i32, i32)

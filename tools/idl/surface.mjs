@@ -4,6 +4,14 @@
 // Provider entries are documentation, [name, interface, member, options?]
 // or explicit signatures for the custom operations in web.js.in.
 export const surface = {
+	runtime: [
+		"Catch a synchronous DOMException on the next import. Read its UTF-8 name or message.",
+		{ name: "web_try", result: "void", args: [] },
+		{ name: "web_error_name", result: "i32", args: ["ptr", "i32"] },
+		{ name: "web_error_message", result: "i32", args: ["ptr", "i32"] },
+		"End this instance permanently. Safe to repeat.",
+		{ name: "web_dispose", result: "void", args: [] },
+	],
 	storage: [
 		"Acquire an owned storage handle. Access and mutations can throw browser exceptions.",
 		["local_storage", "Window", "get localStorage"],
@@ -29,6 +37,8 @@ export const surface = {
 		["clipboard_write_text", "Navigator", "clipboard.writeText", { promise: "undefined" }],
 	],
 	fetch: [
+		"Set positive response bytes and timeout milliseconds for future transfers.",
+		{ name: "fetch_limits", result: "void", args: ["i32", "i32"] },
 		"Pass a UTF-8 URL, optional POST bytes and a completion token. Release to abort.",
 		{ name: "fetch_get", result: "i32", args: ["ptr", "i32", "i32"] },
 		{ name: "fetch_post", result: "i32", args: ["ptr", "i32", "ptr", "i32", "i32"] },
