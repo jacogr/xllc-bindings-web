@@ -50,12 +50,14 @@ name, IDL receiver, member and optional policy. For example,
 The [generator](generate.mjs) follows partial interfaces, inheritance and
 mixins. A bare member calls an operation with its required arguments.
 Use `get` and `set` for attributes and a path such as `classList.contains`
-for nested receivers. Document and Window use browser globals. Other
+for nested receivers. Document, Window and Navigator use browser globals. Other
 interface receivers take an i32 handle. The console namespace is global.
 
 | Policy | Use |
 | --- | --- |
 | `arity` | Select a unique overload and optional argument count |
+| `first` | Select an overload by the IDL type of its first argument |
+| `promise` | Verify a Promise result of DOMString, undefined or AudioBuffer, append a token and return a request handle |
 | `branch` | Pick an input union member, such as DOMString or CanvasGradient |
 | `constant` | Supply a fixed first string argument, such as the SVG namespace |
 | `single` | Pass one UTF-8 argument to a matching variadic member |
@@ -75,7 +77,7 @@ Use a signature object for an operation with custom behaviour. For example,
 `{ name: "release", result: "void", args: ["i32"] }` declares the ABI.
 Implement the matching method in [web.js.in](web.js.in). This template
 owns the loader, handle table, text conversion, listener and scheduling
-lifetimes and pixel copy. Its single `// @webidl` marker receives generated
+lifetimes, request completion, fetch, audio construction and pixel copy. Its single `// @webidl` marker receives generated
 methods. The generator loads the assembled module and checks names and
 argument counts before writing any output. Keep initialization safe when
 no browser document is available.

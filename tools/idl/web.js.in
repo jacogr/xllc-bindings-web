@@ -31,11 +31,74 @@ export function createHost(getExports) {
 	// Query with capacity zero, then retry with the required number of bytes.
 	function write(value, offset, capacity) {
 		if (value === null) return -1;
-		const bytes = encoder.encode(value);
+		return writeBytes(encoder.encode(value), offset, capacity);
+	}
+
+	function writeBytes(bytes, offset, capacity) {
 		if (bytes.length <= (capacity >>> 0) && bytes.length) {
 			new Uint8Array(getExports().memory.buffer, offset >>> 0, bytes.length).set(bytes);
 		}
 		return bytes.length;
+	}
+
+	// An asynchronous import may outlive the caller's stack and memory view.
+	function copy(offset, length) {
+		return new Uint8Array(getExports().memory.buffer, offset >>> 0, length >>> 0).slice();
+	}
+
+	class RequestState {
+		done = false;
+		bytes = null;
+		object = null;
+		error = null;
+		http = 0;
+	}
+
+	function completed(id) {
+		const state = entry(id).value;
+		if (!(state instanceof RequestState) || !state.done) throw new RangeError("Expected a completed request");
+		return state;
+	}
+
+	function begin(token, start, cancel) {
+		const complete = getExports().web_complete;
+		if (typeof complete !== "function") throw new TypeError("Missing web_complete export");
+		const state = new RequestState();
+		const id = own(state, () => {
+			if (!state.done) cancel?.();
+		});
+
+		function finish(status, value) {
+			if (!handles.has(id)) return;
+			state.done = true;
+			if (status) state.error = String(value);
+			else if (typeof value === "string") state.bytes = encoder.encode(value);
+			else if (value instanceof Uint8Array) state.bytes = value;
+			else if (value !== undefined) state.object = value;
+			complete(token, id, status);
+		}
+
+		// Start within the gesture, but never reenter Wasm before returning the ID.
+		// Separate handlers prevent a trap in web_complete from causing a second call.
+		let result;
+		try {
+			result = start(state);
+		} catch (error) {
+			result = Promise.reject(error);
+		}
+		Promise.resolve(result).then(value => finish(0, value), error => finish(1, error));
+		return id;
+	}
+
+	function download(token, url, body) {
+		const controller = new AbortController();
+		return begin(token, async state => {
+			const response = await fetch(url, {
+				method: body === undefined ? "GET" : "POST", body, signal: controller.signal
+			});
+			state.http = response.status;
+			return new Uint8Array(await response.arrayBuffer());
+		}, () => controller.abort());
 	}
 
 	function listen(id, type, callback) {
@@ -47,6 +110,28 @@ export function createHost(getExports) {
 
 	return {
 		// @webidl
+		request_bytes(id, offset, capacity) {
+			const bytes = completed(id).bytes;
+			return bytes === null ? -1 : writeBytes(bytes, offset, capacity);
+		},
+		request_error(id, offset, capacity) {
+			return write(completed(id).error, offset, capacity);
+		},
+		request_object(id) {
+			return own(completed(id).object);
+		},
+		fetch_get(url, length, token) {
+			return download(token, text(url, length));
+		},
+		fetch_post(url, length, data, size, token) {
+			return download(token, text(url, length), copy(data, size));
+		},
+		fetch_status(id) {
+			return completed(id).http;
+		},
+		audio_context() {
+			return own(new AudioContext());
+		},
 		release(id) {
 			if (!id) return;
 			entry(id).dispose?.();
