@@ -39,7 +39,7 @@ consumer: build/callbacks.wasm
 	cp example/app.xlls example/index.html build/consumer/
 	$(MAKE) -C build/consumer -f ../../Makefile WEB=../.. APP=.
 	python3 tests/catalogue.py "$(XLLC)"
-	cp tests/check.html tests/services.js build/callbacks.wasm build/consumer/build/
+	cp tests/check.html tests/runtime.js tests/services.js build/callbacks.wasm build/consumer/build/
 
 # Maintainers only. Applications consume the checked-in providers and host.
 .PHONY: idl-setup generate generate-check generate-test

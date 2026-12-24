@@ -6,9 +6,16 @@ export function createHost(getExports) {
 	const handles = new Map();
 	const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 	const encoder = new TextEncoder();
+	const contexts = new Set();
 	let next = 1;
+	let responseLimit = 16 * 1024 * 1024;
+	let timeoutMs = 30000;
+	let guard = false;
+	let lastError = null;
+	let disposed = false;
 
 	function own(value, dispose) {
+		if (disposed) throw new RangeError("Web host disposed");
 		if (value === null) return 0;
 		if (next > 0x7fffffff) throw new RangeError("Out of web handles");
 		const id = next++;
@@ -61,8 +68,7 @@ export function createHost(getExports) {
 	}
 
 	function begin(token, start, cancel) {
-		const complete = getExports().web_complete;
-		if (typeof complete !== "function") throw new TypeError("Missing web_complete export");
+		if (typeof getExports().web_complete !== "function") throw new TypeError("Missing web_complete export");
 		const state = new RequestState();
 		const id = own(state, () => {
 			if (!state.done) cancel?.();
@@ -75,7 +81,7 @@ export function createHost(getExports) {
 			else if (typeof value === "string") state.bytes = encoder.encode(value);
 			else if (value instanceof Uint8Array) state.bytes = value;
 			else if (value !== undefined) state.object = value;
-			complete(token, id, status);
+			getExports().web_complete(token, id, status);
 		}
 
 		// Start within the gesture, but never reenter Wasm before returning the ID.
@@ -90,26 +96,113 @@ export function createHost(getExports) {
 		return id;
 	}
 
+	// Limit decoded body bytes, even without an accurate Content-Length.
+	async function readBody(response, limit, signal) {
+		if (!response.body) return new Uint8Array();
+		const reader = response.body.getReader();
+		const cancel = () => reader.cancel().catch(() => {});
+		signal.addEventListener("abort", cancel, { once: true });
+		let bytes = new Uint8Array();
+		let size = 0;
+		try {
+			while (true) {
+				const { done, value } = await reader.read();
+				signal.throwIfAborted();
+				if (done) return bytes.subarray(0, size);
+				const end = size + value.byteLength;
+				if (end > limit) {
+					cancel();
+					throw new RangeError("Fetch response exceeds " + limit + " bytes");
+				}
+				if (end > bytes.length) {
+					const grown = new Uint8Array(Math.min(limit, Math.max(end, bytes.length * 2)));
+					grown.set(bytes);
+					bytes = grown;
+				}
+				bytes.set(value, size);
+				size = end;
+			}
+		} finally {
+			signal.removeEventListener("abort", cancel);
+			reader.releaseLock();
+		}
+	}
+
 	function download(token, url, body) {
 		const controller = new AbortController();
-		return begin(token, async state => {
+		const { signal } = controller;
+		const limit = responseLimit;
+		const timeout = timeoutMs;
+		let timer;
+		async function transfer(state) {
 			const response = await fetch(url, {
-				method: body === undefined ? "GET" : "POST", body, signal: controller.signal
+				method: body === undefined ? "GET" : "POST", body, signal
 			});
+			signal.throwIfAborted();
 			state.http = response.status;
-			return new Uint8Array(await response.arrayBuffer());
-		}, () => controller.abort());
+			return readBody(response, limit, signal);
+		}
+		return begin(token, state => {
+			// A single deadline covers headers and body. Also settle a stalled
+			// custom fetch implementation that ignores its AbortSignal.
+			const stopped = new Promise((_, reject) => {
+				signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+				timer = setTimeout(() => controller.abort(
+					new DOMException("Fetch deadline exceeded", "TimeoutError")), timeout);
+			});
+			return Promise.race([transfer(state), stopped]).finally(() => clearTimeout(timer));
+		}, () => {
+			clearTimeout(timer);
+			controller.abort();
+		});
 	}
 
 	function listen(id, type, callback) {
 		const target = entry(id).value;
 		const listener = own(callback, () => target.removeEventListener(type, callback));
-		target.addEventListener(type, callback, { passive: false });
+		try {
+			target.addEventListener(type, callback, { passive: false });
+		} catch (error) {
+			handles.delete(listener);
+			throw error;
+		}
 		return listener;
 	}
 
-	return {
+	const api = {
 		// @webidl
+		web_try() {
+			lastError = null;
+			guard = true;
+		},
+		web_error_name(offset, capacity) {
+			return write(lastError?.name ?? null, offset, capacity);
+		},
+		web_error_message(offset, capacity) {
+			return write(lastError?.message ?? null, offset, capacity);
+		},
+		web_dispose() {
+			if (disposed) return;
+			disposed = true;
+			getExports = null;
+			lastError = null;
+			const active = [...handles.values()];
+			handles.clear();
+			for (const item of active) {
+				try { item.dispose?.(); } catch (error) { console.error(error); }
+			}
+			for (const context of contexts) {
+				try {
+					if (context.state !== "closed") context.close().catch(error => console.error(error));
+				} catch (error) { console.error(error); }
+			}
+			contexts.clear();
+		},
+		fetch_limits(bytes, milliseconds) {
+			if (bytes <= 0 || milliseconds <= 0) throw new RangeError("Fetch limits must be positive");
+			responseLimit = bytes;
+			timeoutMs = milliseconds;
+		},
 		request_bytes(id, offset, capacity) {
 			const bytes = completed(id).bytes;
 			return bytes === null ? -1 : writeBytes(bytes, offset, capacity);
@@ -130,7 +223,15 @@ export function createHost(getExports) {
 			return completed(id).http;
 		},
 		audio_context() {
-			return own(new AudioContext());
+			const context = new AudioContext();
+			contexts.add(context);
+			const forget = () => {
+				if (context.state !== "closed") return;
+				contexts.delete(context);
+				context.removeEventListener("statechange", forget);
+			};
+			context.addEventListener("statechange", forget);
+			return own(context);
 		},
 		release(id) {
 			if (!id) return;
@@ -167,20 +268,51 @@ export function createHost(getExports) {
 			new Uint8Array(getExports().memory.buffer, offset >>> 0, 4).set(pixel);
 		}
 	};
+
+	// Protect only the next call. Consume the flag before entering browser code
+	// so a nested callback cannot accidentally inherit the caller's guard.
+	const boundary = {
+		apply(method, receiver, args) {
+			if (disposed) throw new RangeError("Web host disposed");
+			if (!guard) return Reflect.apply(method, receiver, args);
+			guard = false;
+			try {
+				return Reflect.apply(method, receiver, args);
+			} catch (error) {
+				if (!(error instanceof DOMException)) throw error;
+				lastError = error;
+				return 0;
+			}
+		}
+	};
+	for (const name of Object.keys(api)) {
+		if (name !== "web_dispose") api[name] = new Proxy(api[name], boundary);
+	}
+	return api;
 }
 
 // Instantiate first so imports can access the module's exported memory.
-async function load(url) {
+export async function load(url) {
+	let instance;
 	const env = createHost(() => instance.exports);
-	const { instance } = await WebAssembly.instantiateStreaming(fetch(url), { env });
-	instance.exports.start();
+	try {
+		({ instance } = await WebAssembly.instantiateStreaming(fetch(url), { env }));
+		instance.exports.start();
+		return env.web_dispose;
+	} catch (error) {
+		env.web_dispose();
+		throw error;
+	}
 }
 
 const script = typeof document !== "undefined" && [...document.querySelectorAll("script[data-wasm]")]
 	.find(element => element.src === import.meta.url);
 if (script) {
 	try {
-		await load(script.dataset.wasm);
+		const dispose = await load(script.dataset.wasm);
+		window.addEventListener("pagehide", event => {
+			if (!event.persisted) dispose();
+		});
 	} catch (error) {
 		const status = document.querySelector("[data-wasm-status]");
 		if (status) status.textContent = "Load failed";
