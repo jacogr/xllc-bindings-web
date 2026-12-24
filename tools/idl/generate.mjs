@@ -228,9 +228,10 @@ for (const [key, entries] of Object.entries(surface)) {
 		const name = Array.isArray(entry) ? entry[0] : entry.name;
 		assert.match(name, /^[a-z][a-z0-9_]*$/);
 		assert(!signatures.has(name), "Duplicate import " + name);
+		const attributes = ' "wasm-import-module"="env" "wasm-import-name"="' + name + '"';
 		if (Array.isArray(entry)) {
 			const generated = generate(...entry);
-			lines.push(generated.declaration);
+			lines.push(generated.declaration + attributes);
 			groups.get(key).push({ name, raw: generated.raw, roles: generated.roles });
 			methods.push("\t\t" + generated.method + ",");
 			signatures.set(name, generated.arity);
@@ -238,7 +239,7 @@ for (const [key, entries] of Object.entries(surface)) {
 			const { result, args } = entry;
 			assert(["void", "i32", "double"].includes(result), name);
 			assert(args.every(type => ["i32", "ptr", "double"].includes(type)), name);
-			lines.push("declare " + result + " @" + name + "(" + args.join(", ") + ")");
+			lines.push("declare " + result + " @" + name + "(" + args.join(", ") + ")" + attributes);
 			signatures.set(name, args.length);
 			groups.get(key).push({ name, raw: [result, ...args] });
 		}

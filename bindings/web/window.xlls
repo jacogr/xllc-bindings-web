@@ -5,13 +5,13 @@
 &binding web <web/window>
 
 ; Release to cancel. A fired one-shot handle still needs release.
-declare i32 @request_frame(i32)
-declare i32 @set_timeout(i32, i32)
-declare i32 @set_interval(i32, i32)
-declare i32 @viewport_width()
-declare i32 @viewport_height()
-declare double @pixel_ratio()
+declare i32 @request_frame(i32) "wasm-import-module"="env" "wasm-import-name"="request_frame"
+declare i32 @set_timeout(i32, i32) "wasm-import-module"="env" "wasm-import-name"="set_timeout"
+declare i32 @set_interval(i32, i32) "wasm-import-module"="env" "wasm-import-name"="set_interval"
+declare i32 @viewport_width() "wasm-import-module"="env" "wasm-import-name"="viewport_width"
+declare i32 @viewport_height() "wasm-import-module"="env" "wasm-import-name"="viewport_height"
+declare double @pixel_ratio() "wasm-import-module"="env" "wasm-import-name"="pixel_ratio"
 
 ; Page scroll offsets in CSS pixels.
-declare double @scroll_x()
-declare double @scroll_y()
+declare double @scroll_x() "wasm-import-module"="env" "wasm-import-name"="scroll_x"
+declare double @scroll_y() "wasm-import-module"="env" "wasm-import-name"="scroll_y"

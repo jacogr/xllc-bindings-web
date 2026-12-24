@@ -20,7 +20,7 @@ build/app.o build/callbacks.o build/typed.o:
 
 build/%.wasm: build/%.o
 	"$(WASM_LD)" --no-entry --export=start --export-if-defined=click --export-if-defined=web_event \
-		--export-if-defined=frame --export-if-defined=timer --export-if-defined=web_complete --export-memory --import-undefined $< -o $@
+		--export-if-defined=frame --export-if-defined=timer --export-if-defined=web_complete --export-memory $< -o $@
 
 build/index.html: $(APP)/index.html
 build/web.js: $(WEB)/runtime/web.js

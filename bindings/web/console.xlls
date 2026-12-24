@@ -5,6 +5,6 @@
 &binding web <web/console>
 
 ; Write one UTF-8 message to the browser console.
-declare void @console_log(ptr, i32)
-declare void @console_warn(ptr, i32)
-declare void @console_error(ptr, i32)
+declare void @console_log(ptr, i32) "wasm-import-module"="env" "wasm-import-name"="console_log"
+declare void @console_warn(ptr, i32) "wasm-import-module"="env" "wasm-import-name"="console_warn"
+declare void @console_error(ptr, i32) "wasm-import-module"="env" "wasm-import-name"="console_error"

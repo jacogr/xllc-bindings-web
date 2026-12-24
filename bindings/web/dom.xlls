@@ -5,56 +5,56 @@
 &binding web <web/dom>
 
 ; Read a borrowed UTF-8 byte range during this call.
-declare void @set_text(i32, ptr, i32)
+declare void @set_text(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_text"
 
 ; Return an owned element handle, or zero when no element matches.
-declare i32 @query_selector(ptr, i32)
+declare i32 @query_selector(ptr, i32) "wasm-import-module"="env" "wasm-import-name"="query_selector"
 
 ; Set the disabled property on a form control.
-declare void @set_disabled(i32, i32)
+declare void @set_disabled(i32, i32) "wasm-import-module"="env" "wasm-import-name"="set_disabled"
 
 ; Create a detached HTML element and return an owned handle.
-declare i32 @create_element(ptr, i32)
+declare i32 @create_element(ptr, i32) "wasm-import-module"="env" "wasm-import-name"="create_element"
 
 ; Find the first matching descendant, or return zero.
-declare i32 @query_selector_in(i32, ptr, i32)
+declare i32 @query_selector_in(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="query_selector_in"
 
 ; Move a child to the end of its parent without consuming either handle.
-declare void @append_child(i32, i32)
+declare void @append_child(i32, i32) "wasm-import-module"="env" "wasm-import-name"="append_child"
 
 ; Detach an element without releasing the handle.
-declare void @remove_element(i32)
+declare void @remove_element(i32) "wasm-import-module"="env" "wasm-import-name"="remove_element"
 
 ; Read the attribute name and value as separate UTF-8 byte ranges.
-declare void @set_attribute(i32, ptr, i32, ptr, i32)
+declare void @set_attribute(i32, ptr, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_attribute"
 
 ; Remove a named attribute if present.
-declare void @remove_attribute(i32, ptr, i32)
+declare void @remove_attribute(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="remove_attribute"
 
 ; Read UTF-8 bytes. Missing attributes return -1 and empty values return zero.
-declare i32 @get_attribute(i32, ptr, i32, ptr, i32)
-declare i32 @has_attribute(i32, ptr, i32)
-declare i32 @toggle_attribute(i32, ptr, i32)
-declare i32 @get_text(i32, ptr, i32)
-declare i32 @get_tag_name(i32, ptr, i32)
-declare i32 @get_id(i32, ptr, i32)
-declare void @set_id(i32, ptr, i32)
+declare i32 @get_attribute(i32, ptr, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="get_attribute"
+declare i32 @has_attribute(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="has_attribute"
+declare i32 @toggle_attribute(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="toggle_attribute"
+declare i32 @get_text(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="get_text"
+declare i32 @get_tag_name(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="get_tag_name"
+declare i32 @get_id(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="get_id"
+declare void @set_id(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_id"
 
 ; Predicates return 0 or 1. Pass a valid node handle to contains_node.
-declare i32 @matches(i32, ptr, i32)
-declare i32 @contains_node(i32, i32)
-declare i32 @is_connected(i32)
-declare i32 @child_count(i32)
+declare i32 @matches(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="matches"
+declare i32 @contains_node(i32, i32) "wasm-import-module"="env" "wasm-import-name"="contains_node"
+declare i32 @is_connected(i32) "wasm-import-module"="env" "wasm-import-name"="is_connected"
+declare i32 @child_count(i32) "wasm-import-module"="env" "wasm-import-name"="child_count"
 
 ; Each matching element is independently owned. Missing relatives return zero.
-declare i32 @closest(i32, ptr, i32)
-declare i32 @parent_element(i32)
-declare i32 @first_child_element(i32)
-declare i32 @last_child_element(i32)
-declare i32 @next_element(i32)
-declare i32 @previous_element(i32)
+declare i32 @closest(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="closest"
+declare i32 @parent_element(i32) "wasm-import-module"="env" "wasm-import-name"="parent_element"
+declare i32 @first_child_element(i32) "wasm-import-module"="env" "wasm-import-name"="first_child_element"
+declare i32 @last_child_element(i32) "wasm-import-module"="env" "wasm-import-name"="last_child_element"
+declare i32 @next_element(i32) "wasm-import-module"="env" "wasm-import-name"="next_element"
+declare i32 @previous_element(i32) "wasm-import-module"="env" "wasm-import-name"="previous_element"
 
 ; Clone returns an owned handle. Pass nonzero to copy descendants.
-declare i32 @clone_node(i32, i32)
-declare void @replace_child(i32, i32, i32)
-declare void @remove_child(i32, i32)
+declare i32 @clone_node(i32, i32) "wasm-import-module"="env" "wasm-import-name"="clone_node"
+declare void @replace_child(i32, i32, i32) "wasm-import-module"="env" "wasm-import-name"="replace_child"
+declare void @remove_child(i32, i32) "wasm-import-module"="env" "wasm-import-name"="remove_child"

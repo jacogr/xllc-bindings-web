@@ -5,5 +5,5 @@
 &binding web <web/clipboard>
 
 ; Start from a user gesture. The last argument is the completion token.
-declare i32 @clipboard_read_text(i32)
-declare i32 @clipboard_write_text(ptr, i32, i32)
+declare i32 @clipboard_read_text(i32) "wasm-import-module"="env" "wasm-import-name"="clipboard_read_text"
+declare i32 @clipboard_write_text(ptr, i32, i32) "wasm-import-module"="env" "wasm-import-name"="clipboard_write_text"

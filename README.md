@@ -11,7 +11,7 @@ same Git revision. The [example](example/) uses only HTML and XLLC.
 
 ## Try it
 
-Use [XLLC with W2c](https://github.com/jacogr/xllc/pull/841) or later.
+Use [XLLC with Wasm interface attributes](https://github.com/jacogr/xllc/pull/860) or later.
 Put `xllc`, Clang with the wasm32 backend and `wasm-ld` on PATH.
 Use matching LLVM 21+ tools. You also need GNU Make, Python 3 for the
 local server and a browser with WebAssembly streaming support.
@@ -451,11 +451,12 @@ Clang internally. Set `CLANG` to select a specific compiler. Run
 `make build/app.o` to stop before linking.
 
 The separate `wasm-ld` step exports memory, `start` and any defined
-callbacks. It imports unresolved functions from the host. Missing host
-functions fail at instantiation. Set `WASM_LD` to select the linker.
+callbacks. Each generated declaration names its `env` import explicitly.
+An unresolved call without an import declaration fails at link time.
+An explicitly imported function missing from the host fails at instantiation. Set `WASM_LD` to select the linker.
 The build uses no libc or SDK.
 
-Tested on Apple silicon with XLLC W2c, Clang and LLD 22 and headless
+Tested on Apple silicon with XLLC, Clang and LLD 22 and headless
 Google Chrome. Three button clicks produced the following DOM text and
 Canvas alpha values, sampled with `getImageData(x, 30, 1, 1).data[3]`.
 

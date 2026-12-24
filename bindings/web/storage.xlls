@@ -5,13 +5,13 @@
 &binding web <web/storage>
 
 ; Acquire an owned storage handle. Access and mutations can throw browser exceptions.
-declare i32 @local_storage()
-declare i32 @session_storage()
-declare i32 @storage_length(i32)
+declare i32 @local_storage() "wasm-import-module"="env" "wasm-import-name"="local_storage"
+declare i32 @session_storage() "wasm-import-module"="env" "wasm-import-name"="session_storage"
+declare i32 @storage_length(i32) "wasm-import-module"="env" "wasm-import-name"="storage_length"
 
 ; Missing keys and out-of-range indices return -1. Empty strings return zero.
-declare i32 @storage_key(i32, i32, ptr, i32)
-declare i32 @storage_get(i32, ptr, i32, ptr, i32)
-declare void @storage_set(i32, ptr, i32, ptr, i32)
-declare void @storage_remove(i32, ptr, i32)
-declare void @storage_clear(i32)
+declare i32 @storage_key(i32, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="storage_key"
+declare i32 @storage_get(i32, ptr, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="storage_get"
+declare void @storage_set(i32, ptr, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="storage_set"
+declare void @storage_remove(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="storage_remove"
+declare void @storage_clear(i32) "wasm-import-module"="env" "wasm-import-name"="storage_clear"

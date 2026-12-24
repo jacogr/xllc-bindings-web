@@ -5,35 +5,35 @@
 &binding web <web/css>
 
 ; Each class argument is a single UTF-8 token.
-declare void @add_class(i32, ptr, i32)
-declare void @remove_class(i32, ptr, i32)
+declare void @add_class(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="add_class"
+declare void @remove_class(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="remove_class"
 
 ; Return one when the class is present after the operation, zero otherwise.
-declare i32 @toggle_class(i32, ptr, i32)
-declare i32 @has_class(i32, ptr, i32)
+declare i32 @toggle_class(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="toggle_class"
+declare i32 @has_class(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="has_class"
 
 ; Modify an inline CSS property, including custom properties.
-declare void @set_style(i32, ptr, i32, ptr, i32)
-declare void @remove_style(i32, ptr, i32)
+declare void @set_style(i32, ptr, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_style"
+declare void @remove_style(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="remove_style"
 
 ; Read an inline declaration by CSS property name.
-declare i32 @get_style(i32, ptr, i32, ptr, i32)
-declare i32 @get_style_priority(i32, ptr, i32, ptr, i32)
+declare i32 @get_style(i32, ptr, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="get_style"
+declare i32 @get_style_priority(i32, ptr, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="get_style_priority"
 
 ; Acquire a live computed style handle, then read properties on that handle.
-declare i32 @computed_style(i32)
-declare i32 @computed_property(i32, ptr, i32, ptr, i32)
+declare i32 @computed_style(i32) "wasm-import-module"="env" "wasm-import-name"="computed_style"
+declare i32 @computed_property(i32, ptr, i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="computed_property"
 
 ; Element layout and scroll positions in CSS pixels.
-declare i32 @client_width(i32)
-declare i32 @client_height(i32)
-declare i32 @offset_width(i32)
-declare i32 @offset_height(i32)
-declare i32 @offset_left(i32)
-declare i32 @offset_top(i32)
-declare i32 @scroll_width(i32)
-declare i32 @scroll_height(i32)
-declare double @scroll_left(i32)
-declare double @scroll_top(i32)
-declare void @set_scroll_left(i32, double)
-declare void @set_scroll_top(i32, double)
+declare i32 @client_width(i32) "wasm-import-module"="env" "wasm-import-name"="client_width"
+declare i32 @client_height(i32) "wasm-import-module"="env" "wasm-import-name"="client_height"
+declare i32 @offset_width(i32) "wasm-import-module"="env" "wasm-import-name"="offset_width"
+declare i32 @offset_height(i32) "wasm-import-module"="env" "wasm-import-name"="offset_height"
+declare i32 @offset_left(i32) "wasm-import-module"="env" "wasm-import-name"="offset_left"
+declare i32 @offset_top(i32) "wasm-import-module"="env" "wasm-import-name"="offset_top"
+declare i32 @scroll_width(i32) "wasm-import-module"="env" "wasm-import-name"="scroll_width"
+declare i32 @scroll_height(i32) "wasm-import-module"="env" "wasm-import-name"="scroll_height"
+declare double @scroll_left(i32) "wasm-import-module"="env" "wasm-import-name"="scroll_left"
+declare double @scroll_top(i32) "wasm-import-module"="env" "wasm-import-name"="scroll_top"
+declare void @set_scroll_left(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_scroll_left"
+declare void @set_scroll_top(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_scroll_top"

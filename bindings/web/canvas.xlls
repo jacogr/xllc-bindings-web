@@ -5,77 +5,77 @@
 &binding web <web/canvas>
 
 ; The first argument identifies a Canvas 2D context.
-declare void @clear_rect(i32, double, double, double, double)
-declare void @fill_rect(i32, double, double, double, double)
+declare void @clear_rect(i32, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="clear_rect"
+declare void @fill_rect(i32, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="fill_rect"
 
 ; Return an owned 2D context handle, or zero when unavailable.
-declare i32 @context_2d(i32)
+declare i32 @context_2d(i32) "wasm-import-module"="env" "wasm-import-name"="context_2d"
 
 ; Set a context's fill style from a UTF-8 CSS color.
-declare void @set_fill_style(i32, ptr, i32)
+declare void @set_fill_style(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_fill_style"
 
 ; Paths and strokes.
-declare void @begin_path(i32)
-declare void @close_path(i32)
-declare void @move_to(i32, double, double)
-declare void @line_to(i32, double, double)
-declare void @quadratic_curve_to(i32, double, double, double, double)
-declare void @bezier_curve_to(i32, double, double, double, double, double, double)
-declare void @arc(i32, double, double, double, double, double, i32)
-declare void @rect(i32, double, double, double, double)
-declare void @fill(i32)
-declare void @stroke(i32)
-declare void @clip(i32)
-declare void @stroke_rect(i32, double, double, double, double)
-declare void @set_stroke_style(i32, ptr, i32)
-declare void @set_line_width(i32, double)
+declare void @begin_path(i32) "wasm-import-module"="env" "wasm-import-name"="begin_path"
+declare void @close_path(i32) "wasm-import-module"="env" "wasm-import-name"="close_path"
+declare void @move_to(i32, double, double) "wasm-import-module"="env" "wasm-import-name"="move_to"
+declare void @line_to(i32, double, double) "wasm-import-module"="env" "wasm-import-name"="line_to"
+declare void @quadratic_curve_to(i32, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="quadratic_curve_to"
+declare void @bezier_curve_to(i32, double, double, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="bezier_curve_to"
+declare void @arc(i32, double, double, double, double, double, i32) "wasm-import-module"="env" "wasm-import-name"="arc"
+declare void @rect(i32, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="rect"
+declare void @fill(i32) "wasm-import-module"="env" "wasm-import-name"="fill"
+declare void @stroke(i32) "wasm-import-module"="env" "wasm-import-name"="stroke"
+declare void @clip(i32) "wasm-import-module"="env" "wasm-import-name"="clip"
+declare void @stroke_rect(i32, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="stroke_rect"
+declare void @set_stroke_style(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_stroke_style"
+declare void @set_line_width(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_line_width"
 
 ; Drawing state and transforms.
-declare void @save_context(i32)
-declare void @restore_context(i32)
-declare void @translate(i32, double, double)
-declare void @scale(i32, double, double)
-declare void @rotate(i32, double)
-declare void @reset_transform(i32)
-declare void @set_alpha(i32, double)
+declare void @save_context(i32) "wasm-import-module"="env" "wasm-import-name"="save_context"
+declare void @restore_context(i32) "wasm-import-module"="env" "wasm-import-name"="restore_context"
+declare void @translate(i32, double, double) "wasm-import-module"="env" "wasm-import-name"="translate"
+declare void @scale(i32, double, double) "wasm-import-module"="env" "wasm-import-name"="scale"
+declare void @rotate(i32, double) "wasm-import-module"="env" "wasm-import-name"="rotate"
+declare void @reset_transform(i32) "wasm-import-module"="env" "wasm-import-name"="reset_transform"
+declare void @set_alpha(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_alpha"
 
 ; Text and owned gradients.
-declare void @set_font(i32, ptr, i32)
-declare void @fill_text(i32, ptr, i32, double, double)
-declare void @stroke_text(i32, ptr, i32, double, double)
-declare double @measure_text(i32, ptr, i32)
-declare i32 @linear_gradient(i32, double, double, double, double)
-declare i32 @radial_gradient(i32, double, double, double, double, double, double)
-declare void @add_color_stop(i32, double, ptr, i32)
-declare void @set_fill_gradient(i32, i32)
-declare void @set_stroke_gradient(i32, i32)
+declare void @set_font(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_font"
+declare void @fill_text(i32, ptr, i32, double, double) "wasm-import-module"="env" "wasm-import-name"="fill_text"
+declare void @stroke_text(i32, ptr, i32, double, double) "wasm-import-module"="env" "wasm-import-name"="stroke_text"
+declare double @measure_text(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="measure_text"
+declare i32 @linear_gradient(i32, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="linear_gradient"
+declare i32 @radial_gradient(i32, double, double, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="radial_gradient"
+declare void @add_color_stop(i32, double, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="add_color_stop"
+declare void @set_fill_gradient(i32, i32) "wasm-import-module"="env" "wasm-import-name"="set_fill_gradient"
+declare void @set_stroke_gradient(i32, i32) "wasm-import-module"="env" "wasm-import-name"="set_stroke_gradient"
 
 ; Draw a loaded image or canvas. Copy a single RGBA pixel to four bytes.
-declare void @draw_image(i32, i32, double, double, double, double)
-declare void @read_pixel(i32, double, double, ptr)
+declare void @draw_image(i32, i32, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="draw_image"
+declare void @read_pixel(i32, double, double, ptr) "wasm-import-module"="env" "wasm-import-name"="read_pixel"
 
 ; Path geometry and hit testing in canvas coordinates.
-declare void @arc_to(i32, double, double, double, double, double)
-declare void @ellipse(i32, double, double, double, double, double, double, double, i32)
-declare i32 @point_in_path(i32, double, double)
-declare i32 @point_in_stroke(i32, double, double)
+declare void @arc_to(i32, double, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="arc_to"
+declare void @ellipse(i32, double, double, double, double, double, double, double, i32) "wasm-import-module"="env" "wasm-import-name"="ellipse"
+declare i32 @point_in_path(i32, double, double) "wasm-import-module"="env" "wasm-import-name"="point_in_path"
+declare i32 @point_in_stroke(i32, double, double) "wasm-import-module"="env" "wasm-import-name"="point_in_stroke"
 
 ; Apply or replace the six affine matrix components a, b, c, d, e, f.
-declare void @transform(i32, double, double, double, double, double, double)
-declare void @set_transform(i32, double, double, double, double, double, double)
+declare void @transform(i32, double, double, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="transform"
+declare void @set_transform(i32, double, double, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="set_transform"
 
 ; Drawing state and effects.
-declare double @get_alpha(i32)
-declare double @get_line_width(i32)
-declare void @set_miter_limit(i32, double)
-declare void @set_dash_offset(i32, double)
-declare void @set_composite_operation(i32, ptr, i32)
-declare void @set_image_smoothing(i32, i32)
-declare i32 @get_image_smoothing(i32)
-declare void @set_shadow_color(i32, ptr, i32)
-declare void @set_shadow_blur(i32, double)
-declare void @set_shadow_offset_x(i32, double)
-declare void @set_shadow_offset_y(i32, double)
+declare double @get_alpha(i32) "wasm-import-module"="env" "wasm-import-name"="get_alpha"
+declare double @get_line_width(i32) "wasm-import-module"="env" "wasm-import-name"="get_line_width"
+declare void @set_miter_limit(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_miter_limit"
+declare void @set_dash_offset(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_dash_offset"
+declare void @set_composite_operation(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_composite_operation"
+declare void @set_image_smoothing(i32, i32) "wasm-import-module"="env" "wasm-import-name"="set_image_smoothing"
+declare i32 @get_image_smoothing(i32) "wasm-import-module"="env" "wasm-import-name"="get_image_smoothing"
+declare void @set_shadow_color(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="set_shadow_color"
+declare void @set_shadow_blur(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_shadow_blur"
+declare void @set_shadow_offset_x(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_shadow_offset_x"
+declare void @set_shadow_offset_y(i32, double) "wasm-import-module"="env" "wasm-import-name"="set_shadow_offset_y"
 
 ; Copy a source rectangle to a destination rectangle.
-declare void @draw_image_region(i32, i32, double, double, double, double, double, double, double, double)
+declare void @draw_image_region(i32, i32, double, double, double, double, double, double, double, double) "wasm-import-module"="env" "wasm-import-name"="draw_image_region"
