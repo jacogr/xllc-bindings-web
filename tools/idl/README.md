@@ -3,111 +3,79 @@ Copyright (c) 2026 xllc contributors
 SPDX-License-Identifier: MIT OR Apache-2.0
 -->
 
-# W6 Web IDL trial
+# Generating the web bindings
 
-For the catalogue at [937e800](https://github.com/jacogr/xllc-bindings-web/commit/937e800fc500e252b2a3814779d49498ada85739),
-**79 of 86** XLLC declarations and their matching JavaScript methods can
-be generated using Web IDL plus a reviewed selection of browser APIs.
-The unit is one public import. These percentages do not measure lines of
-code, development effort or coverage of the web platform.
+Commit the XLLC providers in `bindings/web/` and the self-contained browser
+host in `runtime/web.js` with the sources that produced them. Applications
+consume these files directly. The ordinary build and browser tests need
+neither Node.js nor network access to a package registry.
 
-| Provider | Direct | Adapted | Handwritten |
-| --- | ---: | ---: | ---: |
-| canvas | 24 | 11 | 1 |
-| console | 0 | 3 | 0 |
-| css | 0 | 6 | 0 |
-| dom | 7 | 2 | 0 |
-| events | 6 | 5 | 2 |
-| handles | 0 | 0 | 1 |
-| html | 10 | 0 | 0 |
-| svg | 1 | 1 | 0 |
-| window | 3 | 0 | 3 |
-| **Total** | **51** | **28** | **7** |
+## Maintainer workflow
 
-## What the generator decides
-
-[WebRef](https://www.npmjs.com/package/@webref/idl) supplies parsed Web IDL.
-[The generator](generate.mjs) resolves inheritance, partial interfaces and
-included mixins. It derives the selected operation's parameter and result
-types or the selected attribute's getter or setter. It emits both sides of
-the same call from that information.
-
-**Direct** means one member with the shared conversions and no extra
-per-binding options. For example, `fill_rect` comes from
-`CanvasRenderingContext2D.fillRect` via the `CanvasRect` mixin. The
-receiver becomes an i32 handle and its four coordinates become doubles.
-The default call omits trailing optional parameters. String inputs become
-pointer and length pairs. A string result uses the existing buffer writer.
-Object results acquire handles, booleans use i32 and floats widen to double.
-
-**Adapted** means the selection follows a property path or specifies
-an extra rule. All 28 still produce both a declaration and a method.
-Here are some examples.
-
-- `add_class` follows `classList` and passes one token to a variadic method.
-- `draw_image` picks the five-argument overload and accepts an image handle.
-- `set_fill_gradient` selects the CanvasGradient branch of a union.
-- `measure_text` projects the width of TextMetrics.
-- `create_svg_element` supplies the SVG namespace to createElementNS.
-- `client_x` and `client_y` preserve the package's double ABI for coordinates.
-- `console_log` accepts one UTF-8 argument from the variadic JavaScript API.
-
-## What stays handwritten
-
-[The selection](surface.mjs) owns every provider, public name, receiver
-and adaptation. Web IDL cannot infer those choices from the application.
-For example, the trial uses HTMLInputElement as the representative
-declaration for control values. It adds no runtime type restriction on
-other controls with the same property.
-
-| Imports | Package behaviour |
-| --- | --- |
-| `release` | Handle table, stale IDs, disposal and cancellation |
-| `on_click`, `on_event` | Token dispatch, listener removal and borrowed event lifetime |
-| `request_frame`, `set_timeout`, `set_interval` | Wasm export names, callback signatures, scheduling and cancellation |
-| `read_pixel` | Read a 1×1 rectangle and copy four RGBA bytes into Wasm memory |
-
-The loader, memory views, UTF-8 decoding and copying, handle ownership and
-listener helpers also remain handwritten. They are shared code outside the
-86 imports. Encoding those seven special cases in templates would still
-require maintaining the same behaviour.
-
-## Reproduce
-
-Use the [normal toolchain](../../README.md#try-it) plus Node.js 18+ and npm.
-Run from the repository root with tools on PATH or absolute Make overrides.
-Only the installation step needs network access.
+Run from the repository root with Node.js 18+ and npm. Install the pinned
+[WebRef](https://www.npmjs.com/package/@webref/idl) snapshot and WebIDL2
+parser into `build/idl/` once, and repeat when the pins change.
 
 ```sh
-mkdir -p build/idl
-npm install --prefix build/idl --ignore-scripts --no-save --no-audit --no-fund @webref/idl@3.88.3 webidl2@24.5.0
-make all consumer
-make idl-trial
-cmp build/catalogue.ll build/idl/trial/build/catalogue.ll
-cmp build/consumer/build/app.wasm build/idl/trial/build/consumer/build/app.wasm
-cmp build/callbacks.wasm build/idl/trial/build/callbacks.wasm
-python3 -m http.server 8000 --bind 127.0.0.1 --directory build/idl/trial/build/consumer/build
+make idl-setup
+make generate
+make generate-test
+git diff -- bindings/web runtime/web.js
 ```
 
-Open [the trial checks](http://127.0.0.1:8000/check.html) in a browser with
-real-time animation frames and expect **PASS**. The Wasm comparisons check
-the two compiled fixtures. The browser runs the generated JavaScript,
-checks all host names and argument counts and exercises representative
-behaviour. Neither test establishes full behavioural equivalence for all
-inputs.
+Only setup needs the registry. `make generate-check` compares the files
+without writing. It reports missing, stale or unexpected providers and
+host drift. Remove an obsolete provider explicitly when retiring its key.
+`make generate-test` includes this check and tests regeneration from empty
+directories, stale files and a broken custom method in a scratch directory.
 
-For just the comparison, run `node tools/idl/generate.mjs` after installing
-the pinned packages. Inspect `build/idl/inventory.json` for individual
-decisions. An unmatched declaration, signature mismatch, unsupported
-conversion or ambiguous overload stops the trial.
+Use the [normal toolchain](../../README.md#try-it) to run `make all consumer`
+and [the browser checks](../../README.md#verify-the-consumer). Add a
+behaviour check for each new API family. The existing inventory test
+checks every host method's name and argument count against XLLC.
 
-## Recommendation
+## Adding an import
 
-Keep this opt-in while the package API settles. The experiment reads
-the reference files for order, headers and signature checks, and copies
-the seven manual methods by source indentation. It does not preserve the
-per-function documentation or parse arbitrary JavaScript. Before adopting
-generation for releases, give the handwritten helpers and exceptions
-their own module, retain documentation alongside the selections and check
-in the generated files for review. Consumers can then keep building without
-Node.js or network access. No compiler feature is needed for this approach.
+Edit [surface.mjs](surface.mjs). Each provider key gives an ordered list.
+Strings become comments in the provider. A selection gives the public
+name, IDL receiver, member and optional policy. For example,
+
+```js
+["fill_rect", "CanvasRenderingContext2D", "fillRect"],
+["get_checked", "HTMLInputElement", "get checked"],
+["set_checked", "HTMLInputElement", "set checked"],
+["measure_text", "CanvasRenderingContext2D", "measureText", { project: "width" }],
+```
+
+The [generator](generate.mjs) follows partial interfaces, inheritance and
+mixins. A bare member calls an operation with its required arguments.
+Use `get` and `set` for attributes and a path such as `classList.contains`
+for nested receivers. Document and Window use browser globals. Other
+interface receivers take an i32 handle. The console namespace is global.
+
+| Policy | Use |
+| --- | --- |
+| `arity` | Select a unique overload and optional argument count |
+| `branch` | Pick an input union member, such as DOMString or CanvasGradient |
+| `constant` | Supply a fixed first string argument, such as the SVG namespace |
+| `single` | Pass one UTF-8 argument to a matching variadic member |
+| `project` | Return one attribute of the resulting object |
+| `discard` | Check and ignore a return type |
+| `coordinate` | Preserve the double ABI for long mouse coordinates |
+| `image`, `context` | Map the Canvas image source and context unions to handles |
+
+The shared conversions implement the [browser ABI](../../README.md#browser-boundary).
+Review type and ownership changes even when argument counts stay the same.
+When updating WebRef or WebIDL2, update both the Makefile pins and version
+checks in the generator. Inspect the complete regenerated diff.
+
+## Custom operations
+
+Use a signature object for an operation with custom behaviour. For example,
+`{ name: "release", result: "void", args: ["i32"] }` declares the ABI.
+Implement the matching method in [web.js.in](web.js.in). This template
+owns the loader, handle table, text conversion, listener and scheduling
+lifetimes and pixel copy. Its single `// @webidl` marker receives generated
+methods. The generator loads the assembled module and checks names and
+argument counts before writing any output. Keep initialization safe when
+no browser document is available.

@@ -17,3 +17,8 @@ SPDX-License-Identifier: MIT OR Apache-2.0
   `; SPDX-License-Identifier: MIT OR Apache-2.0`, in that order.
 - Start other checked-in files with the same notices in their own comment syntax.
 - Keep a shebang on the first line when present. Preserve the archived license texts verbatim.
+
+## Binding changes
+
+- Edit `tools/idl/surface.mjs` for selections, ABI policies and declaration comments. Keep custom methods and shared host logic in `tools/idl/web.js.in`.
+- Follow [the generator workflow](tools/idl/README.md). Run `make generate` and commit the affected `bindings/web/*.xlls` and `runtime/web.js` with their sources. Run `make generate-test` and the consumer checks before review.

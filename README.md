@@ -166,11 +166,12 @@ Canvas alpha values, sampled with `getImageData(x, 30, 1, 1).data[3]`.
 | 2 | Right → | 0 | 255 |
 | 3 | ← Left | 255 | 0 |
 
-## Web IDL experiment
+## Maintaining bindings
 
-The [optional generation trial](tools/idl/README.md) compares the public
-catalogue and host against a pinned Web IDL snapshot. Run it separately
-from the ordinary build. The shipped bindings remain handwritten.
+The providers in `bindings/web/` and the single-file host in `runtime/web.js`
+are generated and committed together. Applications use those files directly.
+To add an API, edit [the selection](tools/idl/surface.mjs) and follow the
+[generator workflow](tools/idl/README.md). Only maintainers need Node.js.
 
 ## License
 

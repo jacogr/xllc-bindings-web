@@ -1,0 +1,103 @@
+// Copyright (c) 2026 xllc contributors
+// SPDX-License-Identifier: MIT OR Apache-2.0
+
+// Each module gets its own handles. Never recycle a released ID.
+export function createHost(getExports) {
+	const handles = new Map();
+	const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+	const encoder = new TextEncoder();
+	let next = 1;
+
+	function own(value, dispose) {
+		if (value === null) return 0;
+		if (next > 0x7fffffff) throw new RangeError("Out of web handles");
+		const id = next++;
+		handles.set(id, { value, dispose });
+		return id;
+	}
+
+	function entry(id) {
+		const item = handles.get(id);
+		if (!item) throw new RangeError("Invalid web handle " + id);
+		return item;
+	}
+
+	// A memory growth can detach the previous buffer between imports.
+	function text(offset, length) {
+		const bytes = new Uint8Array(getExports().memory.buffer, offset >>> 0, length >>> 0);
+		return decoder.decode(bytes);
+	}
+
+	// Query with capacity zero, then retry with the required number of bytes.
+	function write(value, offset, capacity) {
+		const bytes = encoder.encode(value);
+		if (bytes.length <= (capacity >>> 0) && bytes.length) {
+			new Uint8Array(getExports().memory.buffer, offset >>> 0, bytes.length).set(bytes);
+		}
+		return bytes.length;
+	}
+
+	function listen(id, type, callback) {
+		const target = entry(id).value;
+		const listener = own(callback, () => target.removeEventListener(type, callback));
+		target.addEventListener(type, callback, { passive: false });
+		return listener;
+	}
+
+	return {
+		// @webidl
+		release(id) {
+			if (!id) return;
+			entry(id).dispose?.();
+			handles.delete(id);
+		},
+		on_click(id, token) {
+			return listen(id, "click", () => getExports().click(token));
+		},
+		on_event(id, offset, length, token) {
+			return listen(id, text(offset, length), event => {
+				const borrowed = own(event);
+				try {
+					getExports().web_event(token, borrowed);
+				} finally {
+					handles.delete(borrowed);
+				}
+			});
+		},
+		request_frame(token) {
+			const frame = requestAnimationFrame(time => getExports().frame(token, time));
+			return own(frame, () => cancelAnimationFrame(frame));
+		},
+		set_timeout(token, delay) {
+			const timer = setTimeout(() => getExports().timer(token), delay);
+			return own(timer, () => clearTimeout(timer));
+		},
+		set_interval(token, delay) {
+			const timer = setInterval(() => getExports().timer(token), delay);
+			return own(timer, () => clearInterval(timer));
+		},
+		read_pixel(id, x, y, offset) {
+			const pixel = entry(id).value.getImageData(x, y, 1, 1).data;
+			new Uint8Array(getExports().memory.buffer, offset >>> 0, 4).set(pixel);
+		}
+	};
+}
+
+// Instantiate first so imports can access the module's exported memory.
+async function load(url) {
+	const env = createHost(() => instance.exports);
+	const { instance } = await WebAssembly.instantiateStreaming(fetch(url), { env });
+	instance.exports.start();
+}
+
+const script = typeof document !== "undefined" && [...document.querySelectorAll("script[data-wasm]")]
+	.find(element => element.src === import.meta.url);
+if (script) {
+	try {
+		await load(script.dataset.wasm);
+	} catch (error) {
+		const status = document.querySelector("[data-wasm-status]");
+		if (status) status.textContent = "Load failed";
+		throw error;
+	}
+}
