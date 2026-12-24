@@ -11,8 +11,9 @@ same Git revision. The [example](example/) uses only HTML and XLLC.
 
 ## Try it
 
-Put an existing `xllc`, `llvm-as`, Clang with the wasm32 backend and `wasm-ld`
-on PATH. Use matching LLVM tools. You also need GNU Make, Python 3 for the
+Use [XLLC with W2b](https://github.com/jacogr/xllc/pull/794) or later.
+Put `xllc`, Clang with the wasm32 backend and `wasm-ld` on PATH.
+Use matching LLVM 21+ tools. You also need GNU Make, Python 3 for the
 local server and a browser with WebAssembly streaming support.
 
 ```sh
@@ -42,55 +43,94 @@ page, with the module URL relative to the document:
 
 Serve Wasm as `application/wasm`. The loader instantiates the module with
 the `env` imports below and calls the exported `start() -> void` once.
-Export linear memory as `memory` and provide `click(i32 token) -> void`
-for synchronous click dispatch. This recipe requires both functions.
-Make host calls from `start` or later, after exports become available.
+Export linear memory as `memory`. The Makefile exports any of the four
+callback functions below that your app defines. Make host calls from
+`start` or later, after exports become available.
+
+## Binding inventory
+
+Register the package once with `-I vendor/web/bindings`. Each provider
+declares a logical key such as `&binding web <web/dom>`. Consumers drop the
+old `.h` suffix and import only the functions they use.
+
+```llvm
+&import <web/dom> { @query_selector, @set_text }
+&import <web/handles> { @release }
+```
+
+The links give the exact XLLC declarations. All functions use the Wasm
+`env` import module.
+
+| Key | Operations |
+| --- | --- |
+| [web/dom](bindings/web/dom.xlls) | Document and descendant queries, HTML element creation, append, detach, text, attributes and disabled state |
+| [web/css](bindings/web/css.xlls) | Add, remove, toggle or test a class and set or remove inline styles and custom properties |
+| [web/html](bindings/web/html.xlls) | Form values, checked and disabled state, focus, blur, reset, validity and submit requests |
+| [web/events](bindings/web/events.xlls) | Clicks, named event subscriptions, targets, cancellation, propagation, mouse, pointer, touch and keyboard data |
+| [web/canvas](bindings/web/canvas.xlls) | 2D contexts, rectangles, paths, curves, arcs, fill, stroke, clipping, state, transforms, text, gradients, images and pixel reads |
+| [web/svg](bindings/web/svg.xlls) | SVG namespace creation and geometry length. Use DOM attributes for shapes, path data and transforms |
+| [web/window](bindings/web/window.xlls) | Animation frames, timeouts, intervals, viewport size and device pixel ratio |
+| [web/console](bindings/web/console.xlls) | Log, warning and error messages |
+| [web/handles](bindings/web/handles.xlls) | Release owned references and cancel subscriptions or scheduled work |
 
 ## Browser boundary
 
-Arguments and results are wasm32 `i32` unless marked otherwise. String
-arguments are an offset and a UTF-8 byte count in module-owned memory,
-excluding any trailing terminator. The host takes a fresh view for each
-call because memory growth can detach old views. It decodes synchronously,
-retains no borrowed bytes and throws on invalid UTF-8 or out-of-range data.
+`ptr` and `i32` cross as Wasm i32, and `double` crosses as f64. Pass
+booleans as zero or nonzero. Boolean results are 0 or 1. Input strings
+are pairs of offsets and UTF-8 byte lengths excluding a terminator. The
+host decodes synchronously from current memory, retains no borrowed bytes
+and throws on invalid UTF-8 or out-of-range reads.
 
-| Import | Arguments | Result |
-| --- | --- | --- |
-| `query_selector` | offset, length | Owned element handle or zero for no match |
-| `query_selector_in` | parent, offset, length | Owned matching descendant handle or zero |
-| `create_element` | offset, length | Owned detached HTML element handle |
-| `append_child` | parent, child | Moves the child to the end of the parent |
-| `remove_element` | element | Detaches the element from its parent |
-| `set_attribute` | element, name offset, name length, value offset, value length | Sets an attribute |
-| `remove_attribute` | element, name offset, name length | Removes an attribute if present |
-| `set_text` | element, offset, length | Sets text content |
-| `set_disabled` | control, disabled | Nonzero disables the control |
-| `add_class`, `remove_class` | element, offset, length | Adds or removes one class token |
-| `toggle_class`, `has_class` | element, offset, length | Toggles or queries a class and returns membership as 1 or 0 |
-| `set_style` | element, name offset, name length, value offset, value length | Sets an inline CSS property or custom property |
-| `remove_style` | element, name offset, name length | Removes an inline property |
-| `context_2d` | canvas | Owned 2D context handle or zero if unavailable |
-| `set_fill_style` | context, offset, length | Sets the CSS fill color |
-| `clear_rect`, `fill_rect` | context, x, y, width, height (all four coordinates are f64) | Clears or paints a rectangle |
-| `on_click` | element, token | Owned subscription handle |
-| `release` | handle | Releases one reference |
+`get_value(control, destination, capacity)` and
+`event_key(event, destination, capacity)` return the required UTF-8 byte
+count. Query with zero capacity. A short buffer stays untouched. A large
+enough buffer receives exactly that many bytes without a terminator.
+Check the returned count again in case a control changed between calls.
 
-Class queries and toggles return integers, not handles. Use CSS spelling
-such as `background-color` or `--accent` for property names.
+### Ownership
 
-Positive handles
-belong to one module instance. Each acquisition creates an independent
-reference. Pass the indicated object kind to each operation. Release each
-handle once when finished or retain it for the page lifetime. Zero is safe
-to release. Stale IDs throw and are never reused.
+Each successful query, creation, context acquisition, gradient,
+subscription or schedule returns an independent positive handle local to
+one instance. A missing selector match or unavailable 2D context returns
+zero. Pass the correct kind to each operation. Release each owned handle
+once or retain it for the page lifetime. Zero is safe to release. Stale
+IDs throw and are never reused. Moving, detaching or releasing an element
+does not cancel listeners. Release the subscription to unsubscribe.
 
-The example creates the Move button, sets its `aria-controls` attribute
-and registers its click listener before appending it to `#controls`.
-Moving or removing a node preserves its handles and listeners.
-Releasing an element handle leaves the DOM node intact. A subscription
-holds its own target reference and calls `click` with the original token
-until the subscription itself is released. The example releases temporary
-element handles and keeps the context, label and subscription for the page.
+### Callback exports
+
+The [callback fixture](tests/callbacks.xlls) demonstrates input, a frame
+and a timeout. Export the corresponding function for every API you use.
+
+| Registration | Required export |
+| --- | --- |
+| `on_click(element, token)` | `void @click(i32 token)` |
+| `on_event(element, name, length, token)` | `void @web_event(i32 token, i32 event)` |
+| `request_frame(token)` | `void @frame(i32 token, double timestamp_ms)` |
+| `set_timeout(token, delay_ms)`, `set_interval(token, delay_ms)` | `void @timer(i32 token)` |
+
+Events are synchronous. The event handle is borrowed only during
+`web_event`. Do not release or store it. `event_target` returns an owned
+reference that can outlive dispatch. Use the accessor for the registered
+event type. Mouse and pointer coordinates are viewport CSS pixels. Touch
+indices address the active touches from zero to `touch_count - 1`.
+Listeners allow `prevent_default` on cancelable events. A timer or frame
+handle must be released even after a one-shot callback fires. Releasing
+a pending request cancels it.
+
+### Drawing
+
+Canvas calls take the context handle first. Use radians for angles and
+0 through 1 for alpha and gradient stops. Assigning a gradient retains
+its style in the context after you release the gradient handle.
+`draw_image` accepts a loaded image or canvas handle and a destination
+rectangle. `read_pixel(context, x, y, destination)` writes four RGBA
+bytes. Browser restrictions on reading cross-origin images still apply.
+
+For SVG, call `create_svg_element` for every node, including the root.
+Use local names like `svg`, `circle` and `path`. Set `viewBox`, `d`,
+`transform` or other attributes with `set_attribute`, then attach the
+nodes with `append_child`. `path_length` returns geometry length in user units.
 
 ## Verify the consumer
 
@@ -103,21 +143,20 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/consumer/build
 ```
 
 Open [the checks](http://127.0.0.1:8000/check.html) and expect **PASS**.
-The page checks memory growth, stale handles, listener lifetime and DOM mutations, then
-clicks the example button in an iframe and samples its pixels and text.
+The consumer target imports every provider and collects function names
+and argument counts with XLLC. The browser checks them against the host,
+exercises the callbacks, tests memory growth, handle lifetimes, forms,
+events and drawing, then clicks the example button in an iframe.
 
 ## Toolchain observations
 
-XLLC accepts explicit `-I` files using temporary keys such as
-`&binding c <web/dom.h>`. The compiler currently requires C header syntax and lacks a web
-ecosystem. The build uses no libc, SDK or compiler patch. XLLC emits bitcode,
-external Clang selects `wasm32-unknown-unknown` (and warns about overriding
-the target triple), and `wasm-ld` selects exports and imports unresolved
-functions. A missing host function will fail at instantiation.
+XLLC expands with `--target=wasm32-unknown-unknown` before external
+Clang compiles the resulting LLVM IR. The linker selects exports and
+imports unresolved functions. Missing host functions fail at instantiation.
+The build uses no libc or SDK.
 
-Tested on Apple silicon with XLLC `0.0.261223.1631-fb1ab27`, LLVM/Clang
-and LLD 22.1.8, GNU Make 3.81, Python 3.14.2 and headless Google Chrome
-159.0.8154.113. Three button clicks produced the following DOM text and
+Tested on Apple silicon with XLLC W2b, Clang and LLD 22 and headless
+Google Chrome. Three button clicks produced the following DOM text and
 Canvas alpha values, sampled with `getImageData(x, 30, 1, 1).data[3]`.
 
 | Clicks | Output | x = 32 | x = 208 |
