@@ -27,7 +27,7 @@ with tempfile.TemporaryDirectory(dir="build") as directory:
     if (work / "bindings").exists() or (work / "runtime").exists():
         raise RuntimeError("Check created output directories")
     run()
-    for path in [*Path("bindings/web").glob("*.xlls"), Path("runtime/web.js")]:
+    for path in [*Path("bindings/web").rglob("*.xlls"), Path("runtime/web.js")]:
         if (work / path).read_bytes() != path.read_bytes():
             raise RuntimeError(f"Fresh generation differs for {path}")
 

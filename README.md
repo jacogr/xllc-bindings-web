@@ -58,7 +58,7 @@ old `.h` suffix and import only the functions they use.
 &import <web/handles> { @release }
 ```
 
-The links give the exact XLLC declarations. All functions use the Wasm
+The links give the raw XLLC declarations. These functions use the Wasm
 `env` import module.
 
 | Key | Operations |
@@ -78,6 +78,44 @@ The links give the exact XLLC declarations. All functions use the Wasm
 | [web/fetch](bindings/web/fetch.xlls) | GET, binary POST, response status and bytes |
 | [web/audio](bindings/web/audio.xlls) | Web Audio contexts, decoding, sources, gain, oscillators and scheduling |
 | [web/handles](bindings/web/handles.xlls) | Release owned references and cancel subscriptions or scheduled work |
+
+## Typed handles
+
+The [example](example/app.xlls) uses the optional XLLC wrappers. Import
+[web/typed](bindings/web/typed.xlls) for handle types and lifetime helpers,
+then add [operation providers](bindings/web/typed/) as needed. For example,
+use the following imports and calls inside an application.
+
+```llvm
+&import <web/typed> { @web.release_element }
+&import <web/typed/dom> { @web.query_selector, @web.set_text }
+
+define void @start() {
+    %label = @web.query_selector(&"output")
+    &if icmp ne i32 %label/id, 0 {
+        @web.set_text(%label, &"Ready")
+        @web.release_element(%label)
+    }
+    ret void
+}
+```
+
+Each operation provider wraps the corresponding raw functions in XLLC.
+Keep using `<web/runtime>` directly for error recovery and disposal.
+Text inputs accept a `%WebString` slice such as `&"Ready"`. Binary inputs
+and output buffers still take a pointer and a byte count.
+
+Named structs catch family mistakes such as passing a `%WebElement` where
+a `%WebContext2D` is required. HTML and SVG elements share the element
+family. Audio nodes share another. The browser still checks specific
+operations. Check `%handle/id` for zero on nullable returns. Use that field
+for raw calls or adopt an owned raw ID with e.g. `@web.adopt_element`.
+Adoption and copying create no extra reference. Release each owned ID once.
+The compiler cannot enforce unique ownership or callback lifetimes.
+
+Wrap the event ID with `@web.borrow_event` inside `@web_event`. Copy needed
+data before returning. Never release or save the event. An acquired target
+and the subscription each have independent ownership.
 
 ## Browser boundary
 
@@ -255,6 +293,51 @@ Release a pending request to suppress delivery. Fetch also signals abort.
 The browser may still complete other operations, including a clipboard
 write or audio state change. Releasing a request cannot undo side effects.
 
+### Typed continuations
+
+Use one zero-initialized `%WebPending` slot per concurrent operation.
+The [working fixture](tests/typed.xlls) routes two requests through one
+export and starts another fetch inside a continuation.
+
+```llvm
+&import <web/typed> { %WebPending, %WebResult, @web.then, @web.dispatch }
+&import <web/typed/fetch> { @web.fetch_get, @web.fetch_status }
+
+@slot = internal global %WebPending zeroinitializer
+@http = internal global i32 0
+
+define void @start() {
+    @web.then(@slot, @web.fetch_get(&"/data", 7), @done, @http)
+    ret void
+}
+
+define internal void @done(%WebResult %result, ptr %state) {
+    &if icmp ne i32 %result/status, 0 { ret void }
+    %code = @web.fetch_status(%result)
+    store i32 %code, ptr %state
+    ret void
+}
+
+define void @web_complete(i32 %token, i32 %id, i32 %status) {
+    &if @web.dispatch(@slot, %token, %id, %status) { ret void }
+    ret void
+}
+```
+
+- Pass a live request and a non-null continuation to `@web.then`. The
+  slot takes ownership. Replacing a different request cancels it.
+  `@web.cancel(@slot)` releases a pending request and is safe on an idle slot.
+- Keep the slot and any state alive until cancellation or completion.
+  Never copy a live slot. Stack locals expire on return. A token can be
+  shared across requests and the originating listener can end independently.
+- Dispatch by request ID. Zero, stale and unrelated IDs return false.
+  Try other slots until one returns true. The matching slot clears before
+  invoking its continuation once, so the callback can reuse it immediately.
+- Read the borrowed `%WebResult` during the callback with `<web/typed/async>`
+  or `@web.fetch_status`. Dispatch releases the request on normal callback
+  return. Copy data or acquire an owned audio buffer before returning.
+  Dispose the host only after callbacks return.
+
 ### Clipboard and fetch
 
 Use `clipboard_read_text(token)` or
@@ -324,7 +407,8 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/consumer/build
 ```
 
 Open [the checks](http://127.0.0.1:8000/check.html) and expect **PASS**.
-The consumer target imports every provider and collects function names
+The consumer target compiles all typed wrappers, checks invalid handle and
+callback uses, and collects raw function names
 and argument counts with XLLC. The browser checks them against the host,
 exercises the callbacks, tests memory growth, handle lifetimes, forms,
 events and drawing, then clicks the example button in an iframe.

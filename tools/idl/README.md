@@ -81,3 +81,16 @@ lifetimes, request completion, fetch, audio construction and pixel copy. Its sin
 methods. The generator loads the assembled module and checks names and
 argument counts before writing any output. Keep initialization safe when
 no browser document is available.
+
+## Typed providers
+
+[typed.mjs](typed.mjs) maps Web IDL interfaces to handle families and
+lists the roles for handwritten imports. Generation checks that lowering
+each typed signature reproduces the raw parameter and return types.
+Review the family choices separately because all handles lower to i32.
+
+Edit [typed-base.xlls](typed-base.xlls) for borrowed events, slice length
+checks and pending request helpers. Commit the generated `bindings/web/typed.xlls`
+and `bindings/web/typed/*.xlls` alongside the generator. Each operation
+provider imports its own raw declarations. Keep unrelated families separate
+because XLLC includes every definition in an imported source.

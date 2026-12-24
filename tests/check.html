@@ -8,6 +8,9 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 <title>Browser checks</title>
 <button>Test target</button>
 <pre>Running</pre>
+<button id="typed-event">Typed event</button>
+<output id="typed"></output>
+<output id="failure"></output>
 <input id="source" aria-label="Test input">
 <output id="echo"></output>
 <output id="alternate"></output>
@@ -17,6 +20,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 <output id="task"></output>
 <iframe src="index.html" title="Consumer"></iframe>
 <script type="module">
+	import { checkTyped } from "./typed.js";
 	import { checkRuntime } from "./runtime.js";
 	import { checkServices } from "./services.js";
 	import { createHost } from "./web.js";
@@ -375,6 +379,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		await checkServices();
 		await checkRuntime();
 		await checkCallbacks();
+		await checkTyped();
 		await checkConsumer();
 		report.textContent = "PASS";
 	} catch (error) {
