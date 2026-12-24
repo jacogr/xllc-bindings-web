@@ -7,3 +7,7 @@
 ; Create an owned SVG node by local name. Use web/dom for attributes and children.
 declare i32 @create_svg_element(ptr, i32)
 declare double @path_length(i32)
+
+; Coordinates in local user units at a distance along the geometry.
+declare double @path_x(i32, double)
+declare double @path_y(i32, double)

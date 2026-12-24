@@ -15,3 +15,27 @@ declare void @blur_element(i32)
 declare void @reset_form(i32)
 declare i32 @check_validity(i32)
 declare void @request_submit(i32)
+
+; Input properties. Numeric controls can return NaN when the field is empty.
+declare double @get_value_number(i32)
+declare void @set_value_number(i32, double)
+declare void @step_up(i32, i32)
+declare void @step_down(i32, i32)
+declare i32 @get_required(i32)
+declare void @set_required(i32, i32)
+declare i32 @get_read_only(i32)
+declare void @set_read_only(i32, i32)
+declare i32 @get_placeholder(i32, ptr, i32)
+declare void @set_placeholder(i32, ptr, i32)
+declare i32 @get_default_value(i32, ptr, i32)
+declare void @set_default_value(i32, ptr, i32)
+
+; Selection offsets are UTF-16 code units in a text control.
+declare void @select_text(i32)
+declare void @set_selection_range(i32, i32, i32)
+
+; An empty custom message clears the validation error.
+declare i32 @will_validate(i32)
+declare i32 @validation_message(i32, ptr, i32)
+declare void @set_custom_validity(i32, ptr, i32)
+declare i32 @report_validity(i32)

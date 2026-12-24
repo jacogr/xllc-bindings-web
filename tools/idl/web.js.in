@@ -30,6 +30,7 @@ export function createHost(getExports) {
 
 	// Query with capacity zero, then retry with the required number of bytes.
 	function write(value, offset, capacity) {
+		if (value === null) return -1;
 		const bytes = encoder.encode(value);
 		if (bytes.length <= (capacity >>> 0) && bytes.length) {
 			new Uint8Array(getExports().memory.buffer, offset >>> 0, bytes.length).set(bytes);
