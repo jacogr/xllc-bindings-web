@@ -95,18 +95,6 @@ export function createHost(getExports) {
 		remove_style(id, offset, length) {
 			entry(id).value.style.removeProperty(text(offset, length));
 		},
-		context_2d(id) {
-			return own(entry(id).value.getContext("2d"));
-		},
-		set_fill_style(id, offset, length) {
-			entry(id).value.fillStyle = text(offset, length);
-		},
-		clear_rect(id, x, y, width, height) {
-			entry(id).value.clearRect(x, y, width, height);
-		},
-		fill_rect(id, x, y, width, height) {
-			entry(id).value.fillRect(x, y, width, height);
-		},
 		get_value(id, offset, capacity) {
 			return write(entry(id).value.value, offset, capacity);
 		},

@@ -4,6 +4,7 @@
 """Import every declaration with XLLC and give the browser an arity inventory."""
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -29,6 +30,13 @@ for provider in providers:
         arity[name] = len(row["parameters"])
         names.append(row["name"])
     imports.append(f"&import <{key}> {{ {', '.join(names)} }}")
+
+# Object construction silently discards earlier methods with the same name.
+host = Path("runtime/web.js").read_text()
+for name in arity:
+    methods = re.findall(rf"^\s*{re.escape(name)}\s*\([^)]*\)\s*\{{", host, re.MULTILINE)
+    if len(methods) != 1:
+        sys.exit(f"Expected one host method for {name}, found {len(methods)}")
 
 source = Path("build/catalogue.xlls")
 source.write_text("; Copyright (c) 2026 xllc contributors\n; SPDX-License-Identifier: MIT OR Apache-2.0\n"

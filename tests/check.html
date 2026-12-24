@@ -235,12 +235,14 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		input.value = "ignored";
 		input.dispatchEvent(new Event("input"));
 		check(document.querySelector("#echo").textContent === "café ✓", "Wasm input echo");
+		// Browser timers can advance before the first paint in headless mode.
+		await new Promise(resolve => requestAnimationFrame(resolve));
+		check(document.querySelector("#animation").textContent === "frame", "Wasm frame");
 		for (let i = 0; i < 100; i++) {
-			if (document.querySelector("#task").textContent === "timer" &&
-				document.querySelector("#animation").textContent === "frame") return;
+			if (document.querySelector("#task").textContent === "timer") return;
 			await new Promise(resolve => setTimeout(resolve, 25));
 		}
-		throw new Error("Wasm timer or animation frame");
+		throw new Error("Wasm timer");
 	}
 
 	async function checkConsumer() {
