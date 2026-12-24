@@ -59,8 +59,9 @@ function attribute(owner, name) {
 	return found[0];
 }
 
-function operation(owner, name, arity) {
+function operation(owner, name, arity, first) {
 	const found = lookup(owner, name, "operation").filter(m => {
+		if (first && m.arguments[0]?.idlType.idlType !== first) return false;
 		if (arity === undefined) return true;
 		return m.arguments.length >= arity && m.arguments.slice(arity).every(a => a.optional);
 	});
@@ -69,7 +70,7 @@ function operation(owner, name, arity) {
 }
 
 const strings = new Set(["DOMString", "CSSOMString", "USVString"]);
-const globals = new Map([["Document", "document"], ["Window", "window"], ["console", "console"]]);
+const globals = new Map([["Document", "document"], ["Window", "window"], ["Navigator", "navigator"], ["console", "console"]]);
 
 function scalar(type) {
 	if (["long", "unsigned long", "short", "boolean"].includes(type)) return "i32";
@@ -87,12 +88,23 @@ function generate(name, owner, path, policy = {}) {
 		return variable;
 	}
 
+	// Validate the receiver and convert Wasm inputs before begin allocates a
+	// request. Keep browser property access and invocation inside its callback.
+	const setup = [];
+	function prepare(expression) {
+		if (!policy.promise) return expression;
+		const local = "v" + setup.length;
+		setup.push("const " + local + " = " + expression + ";");
+		return local;
+	}
+
 	function input(idl) {
 		let type = idl.idlType;
 		if (idl.union) {
 			assert(type.some(t => t.idlType === policy.branch), name);
 			type = policy.branch;
 		}
+		if (type === "ArrayBuffer" && policy.promise) return "copy(" + arg("ptr") + ", " + arg("i32") + ").buffer";
 		if (type === "CanvasImageSource" && policy.image) {
 			assert(aliases.get(type).idlType.some(t => t.idlType === "HTMLCanvasElement"));
 			return "entry(" + arg("i32") + ").value";
@@ -103,7 +115,7 @@ function generate(name, owner, path, policy = {}) {
 		return arg(scalar(type));
 	}
 
-	let expr = globals.get(owner) ?? "entry(" + arg("i32") + ").value";
+	let expr = globals.get(owner) ?? prepare("entry(" + arg("i32") + ").value");
 	const [selector, fieldPath] = path.split(" ");
 	const mode = fieldPath ? selector : "call";
 	const parts = (fieldPath ?? selector).split(".");
@@ -123,7 +135,7 @@ function generate(name, owner, path, policy = {}) {
 	expr += "." + member;
 	let result = "undefined";
 	if (mode === "call") {
-		const op = operation(owner, member, policy.arity);
+		const op = operation(owner, member, policy.arity, policy.first);
 		const operands = [];
 		// By default take the required prefix. Variadics need an explicit policy.
 		for (const [i, a] of op.arguments.entries()) {
@@ -138,8 +150,17 @@ function generate(name, owner, path, policy = {}) {
 				operands.push(input(a.idlType));
 			}
 		}
-		expr += "(" + operands.join(", ") + ")";
-		result = op.idlType.idlType;
+		expr += "(" + operands.map(prepare).join(", ") + ")";
+		if (policy.promise) {
+			assert.equal(op.idlType.generic, "Promise", name);
+			assert.equal(op.idlType.idlType[0].idlType, policy.promise, name);
+			assert(["undefined", "DOMString", "AudioBuffer"].includes(policy.promise), name);
+			expr = "begin(" + arg("i32") + ", () => " + expr + ")";
+			result = "long";
+		} else {
+			assert(!op.idlType.generic, "Missing result policy for " + name);
+			result = op.idlType.idlType;
+		}
 	} else {
 		const field = attribute(owner, member);
 		if (mode === "get") result = field.idlType.idlType;
@@ -172,9 +193,10 @@ function generate(name, owner, path, policy = {}) {
 		output = "double";
 	} else output = scalar(result);
 
+	const body = [...setup, (output === "void" ? "" : "return ") + expr + ";"];
 	return {
 		declaration: "declare " + output + " @" + name + "(" + types.join(", ") + ")",
-		method: name + "(" + args.join(", ") + ") { " + (output === "void" ? "" : "return ") + expr + "; }",
+		method: name + "(" + args.join(", ") + ") { " + body.join(" ") + " }",
 		arity: args.length
 	};
 }

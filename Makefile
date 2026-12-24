@@ -21,7 +21,7 @@ build/app.ll build/callbacks.ll:
 build/%.wasm: build/%.ll
 	$(CLANG) --target=wasm32-unknown-unknown -O2 -c $< -o build/$*.o
 	$(WASM_LD) --no-entry --export=start --export-if-defined=click --export-if-defined=web_event \
-		--export-if-defined=frame --export-if-defined=timer --export-memory --import-undefined build/$*.o -o $@
+		--export-if-defined=frame --export-if-defined=timer --export-if-defined=web_complete --export-memory --import-undefined build/$*.o -o $@
 
 build/index.html: $(APP)/index.html
 build/web.js: $(WEB)/runtime/web.js
@@ -39,7 +39,7 @@ consumer: build/callbacks.wasm
 	cp example/app.xlls example/index.html build/consumer/
 	$(MAKE) -C build/consumer -f ../../Makefile WEB=../.. APP=.
 	python3 tests/catalogue.py "$(XLLC)"
-	cp tests/check.html build/callbacks.wasm build/consumer/build/
+	cp tests/check.html tests/services.js build/callbacks.wasm build/consumer/build/
 
 # Maintainers only. Applications consume the checked-in providers and host.
 .PHONY: idl-setup generate generate-check generate-test

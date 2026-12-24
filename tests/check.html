@@ -12,9 +12,11 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 <output id="echo"></output>
 <output id="alternate"></output>
 <output id="animation"></output>
+<output id="download"></output>
 <output id="task"></output>
 <iframe src="index.html" title="Consumer"></iframe>
 <script type="module">
+	import { checkServices } from "./services.js";
 	import { createHost } from "./web.js";
 
 	const report = document.querySelector("pre");
@@ -309,11 +311,12 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		const alternate = document.querySelector("#alternate");
 		const animation = document.querySelector("#animation");
 		const task = document.querySelector("#task");
+		const download = document.querySelector("#download");
 		// Run sequentially so each one-shot subscription and schedule is released.
 		for (const selector of [null, "", "#alternate", "#alternate".padEnd(65)]) {
 			if (selector === null) input.removeAttribute("data-echo");
 			else input.setAttribute("data-echo", selector);
-			echo.textContent = alternate.textContent = animation.textContent = task.textContent = "";
+			echo.textContent = alternate.textContent = animation.textContent = task.textContent = download.textContent = "";
 			instance.exports.start();
 			input.value = "café ✓";
 			input.dispatchEvent(new Event("input"));
@@ -324,10 +327,11 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 			// Browser timers can advance before the first paint in headless mode.
 			await new Promise(resolve => requestAnimationFrame(resolve));
 			check(animation.textContent === "frame", "Wasm frame");
-			for (let i = 0; i < 100 && !task.textContent; i++) {
+			for (let i = 0; i < 100 && (!task.textContent || !download.textContent); i++) {
 				await new Promise(resolve => setTimeout(resolve, 25));
 			}
 			check(task.textContent === "timer", "Wasm timer");
+			check(download.textContent === "fetched", "Wasm fetch completion");
 		}
 	}
 
@@ -362,6 +366,7 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		checkHost();
 		checkElements();
 		await checkCatalogue();
+		await checkServices();
 		await checkCallbacks();
 		await checkConsumer();
 		report.textContent = "PASS";

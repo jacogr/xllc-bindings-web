@@ -32,11 +32,74 @@ export function createHost(getExports) {
 	// Query with capacity zero, then retry with the required number of bytes.
 	function write(value, offset, capacity) {
 		if (value === null) return -1;
-		const bytes = encoder.encode(value);
+		return writeBytes(encoder.encode(value), offset, capacity);
+	}
+
+	function writeBytes(bytes, offset, capacity) {
 		if (bytes.length <= (capacity >>> 0) && bytes.length) {
 			new Uint8Array(getExports().memory.buffer, offset >>> 0, bytes.length).set(bytes);
 		}
 		return bytes.length;
+	}
+
+	// An asynchronous import may outlive the caller's stack and memory view.
+	function copy(offset, length) {
+		return new Uint8Array(getExports().memory.buffer, offset >>> 0, length >>> 0).slice();
+	}
+
+	class RequestState {
+		done = false;
+		bytes = null;
+		object = null;
+		error = null;
+		http = 0;
+	}
+
+	function completed(id) {
+		const state = entry(id).value;
+		if (!(state instanceof RequestState) || !state.done) throw new RangeError("Expected a completed request");
+		return state;
+	}
+
+	function begin(token, start, cancel) {
+		const complete = getExports().web_complete;
+		if (typeof complete !== "function") throw new TypeError("Missing web_complete export");
+		const state = new RequestState();
+		const id = own(state, () => {
+			if (!state.done) cancel?.();
+		});
+
+		function finish(status, value) {
+			if (!handles.has(id)) return;
+			state.done = true;
+			if (status) state.error = String(value);
+			else if (typeof value === "string") state.bytes = encoder.encode(value);
+			else if (value instanceof Uint8Array) state.bytes = value;
+			else if (value !== undefined) state.object = value;
+			complete(token, id, status);
+		}
+
+		// Start within the gesture, but never reenter Wasm before returning the ID.
+		// Separate handlers prevent a trap in web_complete from causing a second call.
+		let result;
+		try {
+			result = start(state);
+		} catch (error) {
+			result = Promise.reject(error);
+		}
+		Promise.resolve(result).then(value => finish(0, value), error => finish(1, error));
+		return id;
+	}
+
+	function download(token, url, body) {
+		const controller = new AbortController();
+		return begin(token, async state => {
+			const response = await fetch(url, {
+				method: body === undefined ? "GET" : "POST", body, signal: controller.signal
+			});
+			state.http = response.status;
+			return new Uint8Array(await response.arrayBuffer());
+		}, () => controller.abort());
 	}
 
 	function listen(id, type, callback) {
@@ -47,6 +110,40 @@ export function createHost(getExports) {
 	}
 
 	return {
+		local_storage() { return own(window.localStorage); },
+		session_storage() { return own(window.sessionStorage); },
+		storage_length(a0) { return entry(a0).value.length; },
+		storage_key(a0, a1, a2, a3) { return write(entry(a0).value.key(a1), a2, a3); },
+		storage_get(a0, a1, a2, a3, a4) { return write(entry(a0).value.getItem(text(a1, a2)), a3, a4); },
+		storage_set(a0, a1, a2, a3, a4) { entry(a0).value.setItem(text(a1, a2), text(a3, a4)); },
+		storage_remove(a0, a1, a2) { entry(a0).value.removeItem(text(a1, a2)); },
+		storage_clear(a0) { entry(a0).value.clear(); },
+		clipboard_read_text(a0) { return begin(a0, () => navigator.clipboard.readText()); },
+		clipboard_write_text(a0, a1, a2) { const v0 = text(a0, a1); return begin(a2, () => navigator.clipboard.writeText(v0)); },
+		audio_resume(a0, a1) { const v0 = entry(a0).value; return begin(a1, () => v0.resume()); },
+		audio_suspend(a0, a1) { const v0 = entry(a0).value; return begin(a1, () => v0.suspend()); },
+		audio_close(a0, a1) { const v0 = entry(a0).value; return begin(a1, () => v0.close()); },
+		audio_time(a0) { return entry(a0).value.currentTime; },
+		audio_sample_rate(a0) { return entry(a0).value.sampleRate; },
+		audio_decode(a0, a1, a2, a3) { const v0 = entry(a0).value; const v1 = copy(a1, a2).buffer; return begin(a3, () => v0.decodeAudioData(v1)); },
+		audio_duration(a0) { return entry(a0).value.duration; },
+		audio_destination(a0) { return own(entry(a0).value.destination); },
+		audio_buffer_source(a0) { return own(entry(a0).value.createBufferSource()); },
+		audio_set_buffer(a0, a1) { entry(a0).value.buffer = entry(a1).value; },
+		audio_set_loop(a0, a1) { entry(a0).value.loop = Boolean(a1); },
+		audio_oscillator(a0) { return own(entry(a0).value.createOscillator()); },
+		audio_frequency(a0) { return own(entry(a0).value.frequency); },
+		audio_gain_node(a0) { return own(entry(a0).value.createGain()); },
+		audio_gain(a0) { return own(entry(a0).value.gain); },
+		audio_connect(a0, a1) { entry(a0).value.connect(entry(a1).value); },
+		audio_disconnect(a0) { entry(a0).value.disconnect(); },
+		audio_start(a0, a1) { entry(a0).value.start(a1); },
+		audio_stop(a0, a1) { entry(a0).value.stop(a1); },
+		audio_param_value(a0) { return entry(a0).value.value; },
+		audio_param_set(a0, a1) { entry(a0).value.value = a1; },
+		audio_param_at(a0, a1, a2) { entry(a0).value.setValueAtTime(a1, a2); },
+		audio_param_ramp(a0, a1, a2) { entry(a0).value.linearRampToValueAtTime(a1, a2); },
+		audio_param_cancel(a0, a1) { entry(a0).value.cancelScheduledValues(a1); },
 		clear_rect(a0, a1, a2, a3, a4) { entry(a0).value.clearRect(a1, a2, a3, a4); },
 		fill_rect(a0, a1, a2, a3, a4) { entry(a0).value.fillRect(a1, a2, a3, a4); },
 		context_2d(a0) { return own(entry(a0).value.getContext("2d")); },
@@ -222,6 +319,28 @@ export function createHost(getExports) {
 		pixel_ratio() { return window.devicePixelRatio; },
 		scroll_x() { return window.scrollX; },
 		scroll_y() { return window.scrollY; },
+		request_bytes(id, offset, capacity) {
+			const bytes = completed(id).bytes;
+			return bytes === null ? -1 : writeBytes(bytes, offset, capacity);
+		},
+		request_error(id, offset, capacity) {
+			return write(completed(id).error, offset, capacity);
+		},
+		request_object(id) {
+			return own(completed(id).object);
+		},
+		fetch_get(url, length, token) {
+			return download(token, text(url, length));
+		},
+		fetch_post(url, length, data, size, token) {
+			return download(token, text(url, length), copy(data, size));
+		},
+		fetch_status(id) {
+			return completed(id).http;
+		},
+		audio_context() {
+			return own(new AudioContext());
+		},
 		release(id) {
 			if (!id) return;
 			entry(id).dispose?.();
