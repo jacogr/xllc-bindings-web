@@ -8,6 +8,10 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 <title>Browser checks</title>
 <button>Test target</button>
 <pre>Running</pre>
+<input id="source" aria-label="Test input">
+<output id="echo"></output>
+<output id="animation"></output>
+<output id="task"></output>
 <iframe src="index.html" title="Consumer"></iframe>
 <script type="module">
 	import { createHost } from "./web.js";
@@ -102,6 +106,145 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		host.release(target);
 	}
 
+	async function checkCatalogue() {
+		const memory = new WebAssembly.Memory({ initial: 1 });
+		const exports = { memory };
+		const host = createHost(() => exports);
+		const catalogue = await (await fetch("catalogue.json")).json();
+		check(Object.keys(catalogue).length === Object.keys(host).length, "catalogue size");
+		for (const [name, count] of Object.entries(catalogue)) {
+			check(host[name]?.length === count, "host signature " + name);
+		}
+		const bytes = new Uint8Array(memory.buffer);
+		const encoder = new TextEncoder();
+		let cursor = 0;
+		function string(value) {
+			const data = encoder.encode(value);
+			const start = cursor;
+			bytes.set(data, start);
+			cursor += data.length;
+			return [start, data.length];
+		}
+
+		const form = host.create_element(...string("form"));
+		const input = host.create_element(...string("input"));
+		const body = host.query_selector(...string("body"));
+		host.append_child(form, input);
+		host.append_child(body, form);
+		host.focus_element(input);
+		const element = document.activeElement;
+		check(element.matches("form input"), "focus");
+		host.blur_element(input);
+		check(document.activeElement !== element, "blur");
+		host.set_disabled(input, 1);
+		check(host.get_disabled(input) && element.disabled, "disabled");
+		host.set_disabled(input, 0);
+		host.set_checked(input, 1);
+		check(host.get_checked(input), "checked");
+		host.set_value(input, ...string("a✓"));
+		bytes[5000] = 123;
+		check(host.get_value(input, 0, 0) === 4, "value size");
+		check(host.get_value(input, 5000, 3) === 4 && bytes[5000] === 123, "partial copy");
+		check(host.get_value(input, 5000, 4) === 4 &&
+			new TextDecoder().decode(bytes.slice(5000, 5004)) === "a✓", "value bytes");
+		host.reset_form(form);
+		check(!host.get_checked(input) && !host.get_value(input, 0, 0), "reset");
+		check(host.check_validity(form), "validity");
+
+		const seen = [];
+		let expired, target;
+		exports.web_event = (token, event) => {
+			seen.push(token);
+			expired = event;
+			host.prevent_default(event);
+			host.stop_propagation(event);
+			if (token === 1) target = host.event_target(event);
+			if (token === 2) seen.push(host.event_key(event, 5000, 4), bytes[5000]);
+			if (token === 3) seen.push(host.pointer_id(event), host.client_x(event),
+				host.client_y(event), host.event_button(event));
+		};
+		const listeners = ["input", "keydown", "pointerdown", "submit"].map((type, i) =>
+			host.on_event(i === 3 ? form : input, ...string(type), i + 1));
+		element.dispatchEvent(new Event("input"));
+		check(!element.dispatchEvent(new KeyboardEvent("keydown", { key: "é", cancelable: true })),
+			"prevent default");
+		element.dispatchEvent(new PointerEvent("pointerdown",
+			{ pointerId: 7, clientX: 12, clientY: 23, button: 1 }));
+		host.request_submit(form);
+		for (const listener of listeners) host.release(listener);
+		element.dispatchEvent(new Event("input"));
+		check(seen.join() === "1,2,2,195,3,7,12,23,1,4", "event payloads " + seen);
+		let stale = false;
+		try { host.event_target(expired); } catch (error) { stale = error instanceof RangeError; }
+		check(stale && target !== input && !host.get_disabled(target), "event lifetime");
+		host.remove_element(form);
+		for (const id of [target, input, form, body]) host.release(id);
+
+		const svg = host.create_svg_element(...string("svg"));
+		const path = host.create_svg_element(...string("path"));
+		host.set_attribute(path, ...string("d"), ...string("M0 0 L3 4"));
+		host.append_child(svg, path);
+		check(host.path_length(path) === 5, "SVG geometry");
+		host.release(path);
+		host.release(svg);
+
+		const canvas = host.create_element(...string("canvas"));
+		const ctx = host.context_2d(canvas);
+		const gradient = host.linear_gradient(ctx, 0, 0, 10, 0);
+		host.add_color_stop(gradient, 0, ...string("red"));
+		host.add_color_stop(gradient, 1, ...string("blue"));
+		host.save_context(ctx);
+		host.set_fill_gradient(ctx, gradient);
+		host.release(gradient);
+		host.translate(ctx, 20, 0);
+		host.begin_path(ctx);
+		host.rect(ctx, 0, 0, 10, 10);
+		host.fill(ctx);
+		host.restore_context(ctx);
+		host.draw_image(ctx, canvas, 0, 20, 300, 150);
+		host.read_pixel(ctx, 21, 21, 5000);
+		check(bytes[5000] > bytes[5002] && bytes[5003] === 255, "gradient and image");
+		host.set_font(ctx, ...string("20px sans-serif"));
+		check(host.measure_text(ctx, ...string("Hello")) > 0, "text metrics");
+		host.fill_text(ctx, ...string("Hello"), 10, 60);
+		host.release(ctx);
+		host.release(canvas);
+
+		check(host.viewport_width() === innerWidth && host.viewport_height() === innerHeight &&
+			host.pixel_ratio() === devicePixelRatio, "viewport");
+		const ticks = [];
+		exports.timer = token => {
+			ticks.push(token);
+			if (token === 2) host.release(interval);
+		};
+		host.release(host.set_timeout(0, 0));
+		const timeout = host.set_timeout(1, 0);
+		const interval = host.set_interval(2, 1);
+		await new Promise(resolve => setTimeout(resolve, 40));
+		host.release(timeout);
+		check(ticks.sort().join() === "1,2", "timer dispatch and cancellation");
+	}
+
+	async function checkCallbacks() {
+		const env = createHost(() => instance.exports);
+		const { instance } = await WebAssembly.instantiateStreaming(fetch("callbacks.wasm"), { env });
+		instance.exports.start();
+		const input = document.querySelector("#source");
+		input.value = "café ✓";
+		input.dispatchEvent(new Event("input"));
+		input.value = "ignored";
+		input.dispatchEvent(new Event("input"));
+		check(document.querySelector("#echo").textContent === "café ✓", "Wasm input echo");
+		// Browser timers can advance before the first paint in headless mode.
+		await new Promise(resolve => requestAnimationFrame(resolve));
+		check(document.querySelector("#animation").textContent === "frame", "Wasm frame");
+		for (let i = 0; i < 100; i++) {
+			if (document.querySelector("#task").textContent === "timer") return;
+			await new Promise(resolve => setTimeout(resolve, 25));
+		}
+		throw new Error("Wasm timer");
+	}
+
 	async function checkConsumer() {
 		const frame = document.querySelector("iframe");
 		for (let i = 0; i < 100; i++) {
@@ -132,6 +275,8 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 	try {
 		checkHost();
 		checkElements();
+		await checkCatalogue();
+		await checkCallbacks();
 		await checkConsumer();
 		report.textContent = "PASS";
 	} catch (error) {

@@ -1,7 +1,7 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&binding c <web/canvas.h>
+&binding web <web/canvas>
 
 ; The first argument identifies a Canvas 2D context.
 declare void @clear_rect(i32, double, double, double, double)
@@ -12,3 +12,43 @@ declare i32 @context_2d(i32)
 
 ; Set a context's fill style from a UTF-8 CSS color.
 declare void @set_fill_style(i32, ptr, i32)
+
+; Paths and strokes.
+declare void @begin_path(i32)
+declare void @close_path(i32)
+declare void @move_to(i32, double, double)
+declare void @line_to(i32, double, double)
+declare void @quadratic_curve_to(i32, double, double, double, double)
+declare void @bezier_curve_to(i32, double, double, double, double, double, double)
+declare void @arc(i32, double, double, double, double, double, i32)
+declare void @rect(i32, double, double, double, double)
+declare void @fill(i32)
+declare void @stroke(i32)
+declare void @clip(i32)
+declare void @stroke_rect(i32, double, double, double, double)
+declare void @set_stroke_style(i32, ptr, i32)
+declare void @set_line_width(i32, double)
+
+; Drawing state and transforms.
+declare void @save_context(i32)
+declare void @restore_context(i32)
+declare void @translate(i32, double, double)
+declare void @scale(i32, double, double)
+declare void @rotate(i32, double)
+declare void @reset_transform(i32)
+declare void @set_alpha(i32, double)
+
+; Text and owned gradients.
+declare void @set_font(i32, ptr, i32)
+declare void @fill_text(i32, ptr, i32, double, double)
+declare void @stroke_text(i32, ptr, i32, double, double)
+declare double @measure_text(i32, ptr, i32)
+declare i32 @linear_gradient(i32, double, double, double, double)
+declare i32 @radial_gradient(i32, double, double, double, double, double, double)
+declare void @add_color_stop(i32, double, ptr, i32)
+declare void @set_fill_gradient(i32, i32)
+declare void @set_stroke_gradient(i32, i32)
+
+; Draw a loaded image or canvas. Copy a single RGBA pixel to four bytes.
+declare void @draw_image(i32, i32, double, double, double, double)
+declare void @read_pixel(i32, double, double, ptr)

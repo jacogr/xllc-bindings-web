@@ -1,7 +1,22 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&binding c <web/events.h>
+&binding web <web/events>
 
 ; Dispatch click(token) and return an owned listener handle.
 declare i32 @on_click(i32, i32)
+
+; Dispatch web_event(token, borrowed_event) synchronously until release.
+declare i32 @on_event(i32, ptr, i32, i32)
+declare void @prevent_default(i32)
+declare void @stop_propagation(i32)
+; The target is independently owned. Coordinate values are viewport pixels.
+declare i32 @event_target(i32)
+declare double @client_x(i32)
+declare double @client_y(i32)
+declare i32 @event_button(i32)
+declare i32 @pointer_id(i32)
+declare i32 @event_key(i32, ptr, i32)
+declare i32 @touch_count(i32)
+declare double @touch_x(i32, i32)
+declare double @touch_y(i32, i32)

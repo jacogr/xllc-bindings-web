@@ -1,0 +1,65 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&import <web/dom> { @query_selector, @set_text }
+&import <web/events> { @on_event, @event_target }
+&import <web/html> { @get_value }
+&import <web/window> { @request_frame, @set_timeout }
+&import <web/handles> { @release }
+&import <web/console> { @console_log }
+
+@subscription = internal global i32 0
+@animation = internal global i32 0
+@timeout = internal global i32 0
+
+define void @start() {
+	%input = @query_selector(&z"#source", 7)
+	%listener = @on_event(%input, &z"input", 5, 11)
+	store i32 %listener, ptr @subscription
+	@release(%input)
+	%request = @request_frame(12)
+	store i32 %request, ptr @animation
+	%task = @set_timeout(13, 0)
+	store i32 %task, ptr @timeout
+	ret void
+}
+
+; Echo the first short input through a Wasm-owned buffer.
+define void @web_event(i32 %token, i32 %event) {
+	&if icmp ne i32 %token, 11 { ret void }
+	%input = @event_target(%event)
+	%bytes = alloca [32 x i8], align 1
+	%count = @get_value(%input, %bytes, 32)
+	@release(%input)
+	&if icmp ule i32 %count, 32 {
+		%output = @query_selector(&z"#echo", 5)
+		@set_text(%output, %bytes, %count)
+		@release(%output)
+	}
+	%listener = load i32, ptr @subscription
+	@release(%listener)
+	ret void
+}
+
+define void @frame(i32 %token, double %time) {
+	&if icmp ne i32 %token, 12 { ret void }
+	&if fcmp oge double %time, 0.0 {
+		%output = @query_selector(&z"#animation", 10)
+		@set_text(%output, &z"frame", 5)
+		@release(%output)
+	}
+	%request = load i32, ptr @animation
+	@release(%request)
+	ret void
+}
+
+define void @timer(i32 %token) {
+	&if icmp ne i32 %token, 13 { ret void }
+	%output = @query_selector(&z"#task", 5)
+	@set_text(%output, &z"timer", 5)
+	@console_log(&z"timer", 5)
+	@release(%output)
+	%task = load i32, ptr @timeout
+	@release(%task)
+	ret void
+}

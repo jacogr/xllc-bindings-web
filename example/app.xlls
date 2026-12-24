@@ -1,11 +1,11 @@
 ; Copyright (c) 2026 xllc contributors
 ; SPDX-License-Identifier: MIT OR Apache-2.0
 
-&import <web/dom.h> { @query_selector, @set_text, @create_element, @append_child, @set_attribute }
-&import <web/canvas.h> { @context_2d, @set_fill_style, @clear_rect, @fill_rect }
-&import <web/css.h> { @toggle_class }
-&import <web/events.h> { @on_click }
-&import <web/handles.h> { @release }
+&import <web/dom> { @query_selector, @set_text, @create_element, @append_child, @set_attribute }
+&import <web/canvas> { @context_2d, @set_fill_style, @clear_rect, @fill_rect }
+&import <web/css> { @toggle_class }
+&import <web/events> { @on_click }
+&import <web/handles> { @release }
 
 %Bytes = &struct { data: ptr, len: i64 }
 @label = internal global i32 0
@@ -27,7 +27,7 @@ define internal void @show(%Bytes %text) {
 
 ; Create the control off-document and publish it after subscribing.
 define internal void @add_button(%Bytes %tag, %Bytes %caption, %Bytes %name, %Bytes %value) {
-	%parent = @find(&s"#controls")
+	%parent = @find(&"#controls")
 	%tag_len = trunc i64 %tag/len to i32
 	%button = @create_element(%tag/data, %tag_len)
 	%caption_len = trunc i64 %caption/len to i32
@@ -44,19 +44,19 @@ define internal void @add_button(%Bytes %tag, %Bytes %caption, %Bytes %name, %By
 
 ; Keep the label, drawing context and subscription for the page lifetime.
 define void @start() {
-	%output = @find(&s"output")
+	%output = @find(&"output")
 	store i32 %output, ptr @label
-	%canvas = @find(&s"canvas")
+	%canvas = @find(&"canvas")
 	%ctx = @context_2d(%canvas)
 	@release(%canvas)
 	&if icmp eq i32 %ctx, 0 {
-		@show(&s"Canvas unavailable")
+		@show(&"Canvas unavailable")
 		ret void
 	}
 	store i32 %ctx, ptr @context
 	@set_fill_style(%ctx, &z"#006c68", 7)
-	@add_button(&s"button", &s"Move", &s"aria-controls", &s"marker")
-	@show(&s"Ready")
+	@add_button(&"button", &"Move", &"aria-controls", &"marker")
+	@show(&"Ready")
 	ret void
 }
 
@@ -69,10 +69,10 @@ define void @click(i32 %token) {
 
 	@clear_rect(%canvas, 0.0, 0.0, 240.0, 64.0)
 	&if icmp ne i32 %left, 0 {
-		@show(&s"\E2\86\90 Left")
+		@show(&"\E2\86\90 Left")
 		@fill_rect(%canvas, 8.0, 8.0, 48.0, 48.0)
 	} &else {
-		@show(&s"Right \E2\86\92")
+		@show(&"Right \E2\86\92")
 		@fill_rect(%canvas, 184.0, 8.0, 48.0, 48.0)
 	}
 	ret void

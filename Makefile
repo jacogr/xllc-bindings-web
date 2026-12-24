@@ -7,16 +7,21 @@ WASM_LD ?= wasm-ld
 WEB ?= .
 APP ?= example
 RECIPE := $(lastword $(MAKEFILE_LIST))
-BINDINGS = $(addprefix $(WEB)/bindings/web/,dom.xlls css.xlls canvas.xlls events.xlls handles.xlls)
+BINDINGS = $(wildcard $(WEB)/bindings/web/*.xlls)
 
 .PHONY: all serve
 all: build/app.wasm build/index.html build/web.js
 
-build/app.wasm: $(APP)/app.xlls $(BINDINGS) $(RECIPE)
+build/app.ll: $(APP)/app.xlls $(BINDINGS) $(RECIPE)
+build/callbacks.ll: tests/callbacks.xlls $(BINDINGS) $(RECIPE)
+build/app.ll build/callbacks.ll:
 	mkdir -p build
-	$(XLLC) build $< $(addprefix -I ,$(BINDINGS)) -o build/app.bc
-	$(CLANG) --target=wasm32-unknown-unknown -O2 -c build/app.bc -o build/app.o
-	$(WASM_LD) --no-entry --export=start --export=click --export-memory --import-undefined build/app.o -o $@
+	$(XLLC) expand $< --target=wasm32-unknown-unknown -I $(WEB)/bindings -o $@
+
+build/%.wasm: build/%.ll
+	$(CLANG) --target=wasm32-unknown-unknown -O2 -c $< -o build/$*.o
+	$(WASM_LD) --no-entry --export=start --export-if-defined=click --export-if-defined=web_event \
+		--export-if-defined=frame --export-if-defined=timer --export-memory --import-undefined build/$*.o -o $@
 
 build/index.html: $(APP)/index.html
 build/web.js: $(WEB)/runtime/web.js
@@ -29,8 +34,9 @@ serve: all
 
 # Exercise the package from a consumer with only XLLC and HTML sources.
 .PHONY: consumer
-consumer:
+consumer: build/callbacks.wasm
 	mkdir -p build/consumer
 	cp example/app.xlls example/index.html build/consumer/
 	$(MAKE) -C build/consumer -f ../../Makefile WEB=../.. APP=.
-	cp tests/check.html build/consumer/build/
+	python3 tests/catalogue.py "$(XLLC)"
+	cp tests/check.html build/callbacks.wasm build/consumer/build/

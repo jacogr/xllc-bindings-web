@@ -1,0 +1,16 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+
+&binding web <web/html>
+
+; Read the full UTF-8 byte count. Copy only if the entire value fits.
+declare i32 @get_value(i32, ptr, i32)
+declare void @set_value(i32, ptr, i32)
+declare i32 @get_checked(i32)
+declare void @set_checked(i32, i32)
+declare i32 @get_disabled(i32)
+declare void @focus_element(i32)
+declare void @blur_element(i32)
+declare void @reset_form(i32)
+declare i32 @check_validity(i32)
+declare void @request_submit(i32)
