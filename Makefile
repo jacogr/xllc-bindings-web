@@ -55,3 +55,12 @@ generate-check:
 
 generate-test: generate-check
 	python3 tests/generation.py
+
+# Browser verification uses the installed Chrome with a temporary profile.
+.PHONY: browser-setup browser-test
+browser-setup:
+	mkdir -p build/browser
+	npm install --prefix build/browser --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.66.1
+
+browser-test: consumer
+	node tests/browser.mjs

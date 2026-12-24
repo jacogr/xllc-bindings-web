@@ -1,0 +1,48 @@
+# Copyright (c) 2026 xllc contributors
+# SPDX-License-Identifier: MIT OR Apache-2.0
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify generated bindings and browser
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      CLANG: /usr/lib/llvm-21/bin/clang
+      WASM_LD: /usr/lib/llvm-21/bin/wasm-ld
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Verify checked-in providers and host
+        run: |
+          make idl-setup
+          make generate-test
+      - name: Install latest verified xllc nightly
+        run: |
+          python3 tools/nightly.py
+          build/nightly/xllc --version
+          echo "XLLC=$PWD/build/nightly/xllc" >> "$GITHUB_ENV"
+      - name: Check Wasm toolchain
+        run: |
+          if ! test -x "$WASM_LD"; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends lld-21
+          fi
+          "$CLANG" --version
+          "$WASM_LD" --version
+          google-chrome --version
+      - name: Build example and external consumer, then check in Chrome
+        run: |
+          make browser-setup
+          make all browser-test
+          "$CLANG" --target=wasm32-unknown-unknown -Werror -c build/catalogue.ll -o build/catalogue.o
