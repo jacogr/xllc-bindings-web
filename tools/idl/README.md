@@ -36,6 +36,11 @@ checks every host method's name and argument count against XLLC.
 
 ## Adding an import
 
+The generator appends both LLVM Wasm import attributes to each raw
+declaration on the same line. The module is `env` and the field is the
+selected function name. Keep the attributes attached to the declaration
+so the linker can distinguish host calls from unresolved symbols.
+
 Edit [surface.mjs](surface.mjs). Each provider key gives an ordered list.
 Strings become comments in the provider. A selection gives the public
 name, IDL receiver, member and optional policy. For example,

@@ -5,8 +5,8 @@
 &binding web <web/async>
 
 ; Read a completed request into a caller buffer. A missing result returns -1.
-declare i32 @request_bytes(i32, ptr, i32)
-declare i32 @request_error(i32, ptr, i32)
+declare i32 @request_bytes(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="request_bytes"
+declare i32 @request_error(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="request_error"
 
 ; Acquire an independent object handle, or zero if there is no object result.
-declare i32 @request_object(i32)
+declare i32 @request_object(i32) "wasm-import-module"="env" "wasm-import-name"="request_object"

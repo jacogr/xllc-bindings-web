@@ -5,46 +5,46 @@
 &binding web <web/events>
 
 ; Dispatch click(token) and return an owned listener handle.
-declare i32 @on_click(i32, i32)
+declare i32 @on_click(i32, i32) "wasm-import-module"="env" "wasm-import-name"="on_click"
 
 ; Dispatch web_event(token, borrowed_event) synchronously until release.
-declare i32 @on_event(i32, ptr, i32, i32)
-declare void @prevent_default(i32)
-declare void @stop_propagation(i32)
+declare i32 @on_event(i32, ptr, i32, i32) "wasm-import-module"="env" "wasm-import-name"="on_event"
+declare void @prevent_default(i32) "wasm-import-module"="env" "wasm-import-name"="prevent_default"
+declare void @stop_propagation(i32) "wasm-import-module"="env" "wasm-import-name"="stop_propagation"
 
 ; The target is independently owned. Coordinate values are viewport pixels.
-declare i32 @event_target(i32)
-declare double @client_x(i32)
-declare double @client_y(i32)
-declare i32 @event_button(i32)
-declare i32 @pointer_id(i32)
-declare i32 @event_key(i32, ptr, i32)
-declare i32 @touch_count(i32)
-declare double @touch_x(i32, i32)
-declare double @touch_y(i32, i32)
+declare i32 @event_target(i32) "wasm-import-module"="env" "wasm-import-name"="event_target"
+declare double @client_x(i32) "wasm-import-module"="env" "wasm-import-name"="client_x"
+declare double @client_y(i32) "wasm-import-module"="env" "wasm-import-name"="client_y"
+declare i32 @event_button(i32) "wasm-import-module"="env" "wasm-import-name"="event_button"
+declare i32 @pointer_id(i32) "wasm-import-module"="env" "wasm-import-name"="pointer_id"
+declare i32 @event_key(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="event_key"
+declare i32 @touch_count(i32) "wasm-import-module"="env" "wasm-import-name"="touch_count"
+declare double @touch_x(i32, i32) "wasm-import-module"="env" "wasm-import-name"="touch_x"
+declare double @touch_y(i32, i32) "wasm-import-module"="env" "wasm-import-name"="touch_y"
 
 ; Event state during synchronous dispatch.
-declare i32 @event_type(i32, ptr, i32)
-declare i32 @event_cancelable(i32)
-declare i32 @event_bubbles(i32)
-declare i32 @default_prevented(i32)
-declare void @stop_immediate_propagation(i32)
+declare i32 @event_type(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="event_type"
+declare i32 @event_cancelable(i32) "wasm-import-module"="env" "wasm-import-name"="event_cancelable"
+declare i32 @event_bubbles(i32) "wasm-import-module"="env" "wasm-import-name"="event_bubbles"
+declare i32 @default_prevented(i32) "wasm-import-module"="env" "wasm-import-name"="default_prevented"
+declare void @stop_immediate_propagation(i32) "wasm-import-module"="env" "wasm-import-name"="stop_immediate_propagation"
 
 ; Keyboard code, repeat and modifier state.
-declare i32 @event_code(i32, ptr, i32)
-declare i32 @event_repeat(i32)
-declare i32 @alt_key(i32)
-declare i32 @ctrl_key(i32)
-declare i32 @meta_key(i32)
-declare i32 @shift_key(i32)
+declare i32 @event_code(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="event_code"
+declare i32 @event_repeat(i32) "wasm-import-module"="env" "wasm-import-name"="event_repeat"
+declare i32 @alt_key(i32) "wasm-import-module"="env" "wasm-import-name"="alt_key"
+declare i32 @ctrl_key(i32) "wasm-import-module"="env" "wasm-import-name"="ctrl_key"
+declare i32 @meta_key(i32) "wasm-import-module"="env" "wasm-import-name"="meta_key"
+declare i32 @shift_key(i32) "wasm-import-module"="env" "wasm-import-name"="shift_key"
 
 ; Pointer properties and wheel deltas. Interpret deltas using delta_mode.
-declare i32 @pointer_type(i32, ptr, i32)
-declare double @pointer_pressure(i32)
-declare i32 @pointer_primary(i32)
-declare i32 @pointer_tilt_x(i32)
-declare i32 @pointer_tilt_y(i32)
-declare double @delta_x(i32)
-declare double @delta_y(i32)
-declare double @delta_z(i32)
-declare i32 @delta_mode(i32)
+declare i32 @pointer_type(i32, ptr, i32) "wasm-import-module"="env" "wasm-import-name"="pointer_type"
+declare double @pointer_pressure(i32) "wasm-import-module"="env" "wasm-import-name"="pointer_pressure"
+declare i32 @pointer_primary(i32) "wasm-import-module"="env" "wasm-import-name"="pointer_primary"
+declare i32 @pointer_tilt_x(i32) "wasm-import-module"="env" "wasm-import-name"="pointer_tilt_x"
+declare i32 @pointer_tilt_y(i32) "wasm-import-module"="env" "wasm-import-name"="pointer_tilt_y"
+declare double @delta_x(i32) "wasm-import-module"="env" "wasm-import-name"="delta_x"
+declare double @delta_y(i32) "wasm-import-module"="env" "wasm-import-name"="delta_y"
+declare double @delta_z(i32) "wasm-import-module"="env" "wasm-import-name"="delta_z"
+declare i32 @delta_mode(i32) "wasm-import-module"="env" "wasm-import-name"="delta_mode"

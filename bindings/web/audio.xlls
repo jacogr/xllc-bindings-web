@@ -5,34 +5,34 @@
 &binding web <web/audio>
 
 ; Create an owned context. Resume from a gesture and close before releasing.
-declare i32 @audio_context()
-declare i32 @audio_resume(i32, i32)
-declare i32 @audio_suspend(i32, i32)
-declare i32 @audio_close(i32, i32)
-declare double @audio_time(i32)
-declare double @audio_sample_rate(i32)
+declare i32 @audio_context() "wasm-import-module"="env" "wasm-import-name"="audio_context"
+declare i32 @audio_resume(i32, i32) "wasm-import-module"="env" "wasm-import-name"="audio_resume"
+declare i32 @audio_suspend(i32, i32) "wasm-import-module"="env" "wasm-import-name"="audio_suspend"
+declare i32 @audio_close(i32, i32) "wasm-import-module"="env" "wasm-import-name"="audio_close"
+declare double @audio_time(i32) "wasm-import-module"="env" "wasm-import-name"="audio_time"
+declare double @audio_sample_rate(i32) "wasm-import-module"="env" "wasm-import-name"="audio_sample_rate"
 
 ; Decode copied encoded bytes. Acquire the resulting AudioBuffer with request_object.
-declare i32 @audio_decode(i32, ptr, i32, i32)
-declare double @audio_duration(i32)
+declare i32 @audio_decode(i32, ptr, i32, i32) "wasm-import-module"="env" "wasm-import-name"="audio_decode"
+declare double @audio_duration(i32) "wasm-import-module"="env" "wasm-import-name"="audio_duration"
 
 ; Nodes and parameter getters return independent owned handles.
-declare i32 @audio_destination(i32)
-declare i32 @audio_buffer_source(i32)
-declare void @audio_set_buffer(i32, i32)
-declare void @audio_set_loop(i32, i32)
-declare i32 @audio_oscillator(i32)
-declare i32 @audio_frequency(i32)
-declare i32 @audio_gain_node(i32)
-declare i32 @audio_gain(i32)
-declare void @audio_connect(i32, i32)
-declare void @audio_disconnect(i32)
+declare i32 @audio_destination(i32) "wasm-import-module"="env" "wasm-import-name"="audio_destination"
+declare i32 @audio_buffer_source(i32) "wasm-import-module"="env" "wasm-import-name"="audio_buffer_source"
+declare void @audio_set_buffer(i32, i32) "wasm-import-module"="env" "wasm-import-name"="audio_set_buffer"
+declare void @audio_set_loop(i32, i32) "wasm-import-module"="env" "wasm-import-name"="audio_set_loop"
+declare i32 @audio_oscillator(i32) "wasm-import-module"="env" "wasm-import-name"="audio_oscillator"
+declare i32 @audio_frequency(i32) "wasm-import-module"="env" "wasm-import-name"="audio_frequency"
+declare i32 @audio_gain_node(i32) "wasm-import-module"="env" "wasm-import-name"="audio_gain_node"
+declare i32 @audio_gain(i32) "wasm-import-module"="env" "wasm-import-name"="audio_gain"
+declare void @audio_connect(i32, i32) "wasm-import-module"="env" "wasm-import-name"="audio_connect"
+declare void @audio_disconnect(i32) "wasm-import-module"="env" "wasm-import-name"="audio_disconnect"
 
 ; Schedule on the context clock in seconds. Zero starts or stops immediately.
-declare void @audio_start(i32, double)
-declare void @audio_stop(i32, double)
-declare double @audio_param_value(i32)
-declare void @audio_param_set(i32, double)
-declare void @audio_param_at(i32, double, double)
-declare void @audio_param_ramp(i32, double, double)
-declare void @audio_param_cancel(i32, double)
+declare void @audio_start(i32, double) "wasm-import-module"="env" "wasm-import-name"="audio_start"
+declare void @audio_stop(i32, double) "wasm-import-module"="env" "wasm-import-name"="audio_stop"
+declare double @audio_param_value(i32) "wasm-import-module"="env" "wasm-import-name"="audio_param_value"
+declare void @audio_param_set(i32, double) "wasm-import-module"="env" "wasm-import-name"="audio_param_set"
+declare void @audio_param_at(i32, double, double) "wasm-import-module"="env" "wasm-import-name"="audio_param_at"
+declare void @audio_param_ramp(i32, double, double) "wasm-import-module"="env" "wasm-import-name"="audio_param_ramp"
+declare void @audio_param_cancel(i32, double) "wasm-import-module"="env" "wasm-import-name"="audio_param_cancel"
