@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
 XLLC ?= xllc
-WASM_LD ?= wasm-ld
 WEB ?= .
 APP ?= example
 RECIPE := $(lastword $(MAKEFILE_LIST))
@@ -11,16 +10,20 @@ BINDINGS = $(wildcard $(WEB)/bindings/web/*.xlls $(WEB)/bindings/web/typed/*.xll
 .PHONY: all serve
 all: build/app.wasm build/index.html build/web.js
 
-build/app.o: $(APP)/app.xlls $(BINDINGS) $(RECIPE)
-build/callbacks.o: tests/callbacks.xlls $(BINDINGS) $(RECIPE)
-build/typed.o: tests/typed.xlls $(BINDINGS) $(RECIPE)
-build/app.o build/callbacks.o build/typed.o:
+build/app.o build/app.wasm: $(APP)/app.xlls $(BINDINGS) $(RECIPE)
+build/callbacks.wasm: tests/callbacks.xlls $(BINDINGS) $(RECIPE)
+build/typed.wasm: tests/typed.xlls $(BINDINGS) $(RECIPE)
+build/app.wasm build/callbacks.wasm build/typed.wasm:
+	mkdir -p build
+	"$(XLLC)" build $< --target=wasm32-unknown-unknown --emit=wasm -O2 -I $(WEB)/bindings -o $@ \
+		--link-arg=-Wl,--export=start --link-arg=-Wl,--export-if-defined=click \
+		--link-arg=-Wl,--export-if-defined=web_event --link-arg=-Wl,--export-if-defined=frame \
+		--link-arg=-Wl,--export-if-defined=timer --link-arg=-Wl,--export-if-defined=web_complete
+
+# Keep the standalone object available for consumers with their own linker recipe.
+build/app.o:
 	mkdir -p build
 	"$(XLLC)" build $< --target=wasm32-unknown-unknown --emit=obj -O2 -I $(WEB)/bindings -o $@
-
-build/%.wasm: build/%.o
-	"$(WASM_LD)" --no-entry --export=start --export-if-defined=click --export-if-defined=web_event \
-		--export-if-defined=frame --export-if-defined=timer --export-if-defined=web_complete --export-memory $< -o $@
 
 build/index.html: $(APP)/index.html
 build/web.js: $(WEB)/runtime/web.js

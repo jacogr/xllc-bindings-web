@@ -11,7 +11,7 @@ same Git revision. The [example](example/) uses only HTML and XLLC.
 
 ## Try it
 
-Use [XLLC with Wasm interface attributes](https://github.com/jacogr/xllc/pull/860) or later.
+Use [XLLC with freestanding Wasm linking](https://github.com/jacogr/xllc/pull/862) or later.
 Put `xllc`, Clang with the wasm32 backend and `wasm-ld` on PATH.
 Use matching LLVM 21+ tools. You also need GNU Make, Python 3 for the
 local server and a browser with WebAssembly streaming support.
@@ -445,16 +445,26 @@ Use an absolute `XLLC` path because the consumer builds in a subdirectory.
 
 ## Toolchain observations
 
-The Makefile builds a relocatable object with
-`xllc build --target=wasm32-unknown-unknown --emit=obj -O2`. XLLC invokes
-Clang internally. Set `CLANG` to select a specific compiler. Run
-`make build/app.o` to stop before linking.
+The Makefile builds the complete module with `xllc build`. For example,
+the following command builds the sample with its button callback.
 
-The separate `wasm-ld` step exports memory, `start` and any defined
-callbacks. Each generated declaration names its `env` import explicitly.
-An unresolved call without an import declaration fails at link time.
-An explicitly imported function missing from the host fails at instantiation. Set `WASM_LD` to select the linker.
-The build uses no libc or SDK.
+```sh
+mkdir -p build
+xllc build example/app.xlls -I bindings --target=wasm32-unknown-unknown -O2 \
+  --emit=wasm --link-arg=-Wl,--export=start \
+  --link-arg=-Wl,--export-if-defined=click -o build/app.wasm
+```
+
+XLLC invokes Clang for compilation and linking. Set `CLANG` to select the
+compiler and put the matching `wasm-ld` on PATH. The Makefile no longer
+invokes the linker directly or reads `WASM_LD`. Use `make build/app.o`
+to stop before linking.
+
+The driver exports memory. The Makefile requires `start` and requests
+each optional callback separately, including `web_complete`. Each raw
+declaration names its `env` import explicitly. An unresolved call without
+an import declaration fails at link time. A host missing an explicitly
+imported function fails at instantiation. The build uses no libc or SDK.
 
 Tested on Apple silicon with XLLC, Clang and LLD 22 and headless
 Google Chrome. Three button clicks produced the following DOM text and

@@ -40,6 +40,7 @@ jobs:
           fi
           "$CLANG" --version
           "$WASM_LD" --version
+          dirname "$WASM_LD" >> "$GITHUB_PATH"
           google-chrome --version
       - name: Build example and external consumer, then check in Chrome
         run: |
