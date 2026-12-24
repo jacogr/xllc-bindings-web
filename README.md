@@ -334,6 +334,32 @@ They never read or write the system clipboard. [Runtime checks](tests/runtime.js
 simulate quota failures, oversize and stalled response streams, teardown
 and failed initialization.
 
+### Reproducing CI
+
+Pull requests and pushes to master run one Linux job. It checks generated
+files, builds both applications with the latest verified
+[xllc nightly](https://github.com/jacogr/xllc/blob/master/docs/distribution.md#nightly-downloads),
+runs the browser checks and compiles the full catalogue for Wasm.
+The installer reads the nightly pointer once and checks the archive
+digest, platform, source revision and compiler version. The log records
+the resolved revision for reproducibility.
+
+On a supported nightly host with curl, Node.js, npm, Google Chrome and
+the usual LLVM tools, run the following commands from the repository root.
+
+```sh
+make idl-setup browser-setup
+make generate-test
+python3 tools/nightly.py
+make -B all browser-test XLLC="$PWD/build/nightly/xllc"
+clang --target=wasm32-unknown-unknown -Werror -c build/catalogue.ll -o build/catalogue.o
+```
+
+The browser runner starts a temporary loopback server and launches the
+installed Chrome with an isolated profile. It waits for the real-time
+checks to finish and fails on page errors, a timeout or a failed check.
+Use an absolute `XLLC` path because the consumer builds in a subdirectory.
+
 ## Toolchain observations
 
 XLLC expands with `--target=wasm32-unknown-unknown` before external
