@@ -41,12 +41,17 @@ consumer: build/callbacks.wasm
 	python3 tests/catalogue.py "$(XLLC)"
 	cp tests/check.html build/callbacks.wasm build/consumer/build/
 
-# Opt-in W6 evaluation. The normal consumer has no Node or WebRef dependency.
-.PHONY: idl-trial
-idl-trial:
+# Maintainers only. Applications consume the checked-in providers and host.
+.PHONY: idl-setup generate generate-check generate-test
+idl-setup:
+	mkdir -p build/idl
+	npm install --prefix build/idl --ignore-scripts --no-save --no-audit --no-fund @webref/idl@3.88.3 webidl2@24.5.0
+
+generate:
 	node tools/idl/generate.mjs
-	mkdir -p build/idl/trial/example build/idl/trial/tests
-	cp Makefile build/idl/trial/
-	cp example/app.xlls example/index.html build/idl/trial/example/
-	cp tests/callbacks.xlls tests/catalogue.py tests/check.html build/idl/trial/tests/
-	$(MAKE) -C build/idl/trial all consumer
+
+generate-check:
+	node tools/idl/generate.mjs --check
+
+generate-test: generate-check
+	python3 tests/generation.py
