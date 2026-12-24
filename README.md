@@ -166,6 +166,12 @@ Canvas alpha values, sampled with `getImageData(x, 30, 1, 1).data[3]`.
 | 2 | Right → | 0 | 255 |
 | 3 | ← Left | 255 | 0 |
 
+## Web IDL experiment
+
+The [optional generation trial](tools/idl/README.md) compares the public
+catalogue and host against a pinned Web IDL snapshot. Run it separately
+from the ordinary build. The shipped bindings remain handwritten.
+
 ## License
 
 Choose either [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
