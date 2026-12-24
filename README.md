@@ -11,7 +11,7 @@ same Git revision. The [example](example/) uses only HTML and XLLC.
 
 ## Try it
 
-Use [XLLC with W2b](https://github.com/jacogr/xllc/pull/794) or later.
+Use [XLLC with W2c](https://github.com/jacogr/xllc/pull/841) or later.
 Put `xllc`, Clang with the wasm32 backend and `wasm-ld` on PATH.
 Use matching LLVM 21+ tools. You also need GNU Make, Python 3 for the
 local server and a browser with WebAssembly streaming support.
@@ -436,7 +436,6 @@ make idl-setup browser-setup
 make generate-test
 python3 tools/nightly.py
 make -B all browser-test XLLC="$PWD/build/nightly/xllc"
-clang --target=wasm32-unknown-unknown -Werror -c build/catalogue.ll -o build/catalogue.o
 ```
 
 The browser runner starts a temporary loopback server and launches the
@@ -446,12 +445,17 @@ Use an absolute `XLLC` path because the consumer builds in a subdirectory.
 
 ## Toolchain observations
 
-XLLC expands with `--target=wasm32-unknown-unknown` before external
-Clang compiles the resulting LLVM IR. The linker selects exports and
-imports unresolved functions. Missing host functions fail at instantiation.
+The Makefile builds a relocatable object with
+`xllc build --target=wasm32-unknown-unknown --emit=obj -O2`. XLLC invokes
+Clang internally. Set `CLANG` to select a specific compiler. Run
+`make build/app.o` to stop before linking.
+
+The separate `wasm-ld` step exports memory, `start` and any defined
+callbacks. It imports unresolved functions from the host. Missing host
+functions fail at instantiation. Set `WASM_LD` to select the linker.
 The build uses no libc or SDK.
 
-Tested on Apple silicon with XLLC W2b, Clang and LLD 22 and headless
+Tested on Apple silicon with XLLC W2c, Clang and LLD 22 and headless
 Google Chrome. Three button clicks produced the following DOM text and
 Canvas alpha values, sampled with `getImageData(x, 30, 1, 1).data[3]`.
 

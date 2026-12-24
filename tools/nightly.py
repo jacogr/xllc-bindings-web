@@ -10,6 +10,7 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import time
 
 
 def download(asset):
@@ -22,8 +23,9 @@ def install():
     if host not in ("linux-x86_64", "linux-arm64", "darwin-arm64"):
         raise SystemExit(f"No xllc nightly for {host}")
 
-    # Resolve the rolling pointer once. Both downloads use the versioned release.
-    version = download("nightly/version.txt").decode("ascii").strip()
+    # Avoid a cached redirect to the previous asset when the rolling pointer moves.
+    # Resolve it once and use the versioned release for both downloads.
+    version = download(f"nightly/version.txt?t={time.time_ns()}").decode("ascii").strip()
     if not re.fullmatch(r"0\.0\.[0-9]{6}\.[0-9]{4}-[0-9a-f]{7}", version):
         raise SystemExit(f"Unexpected nightly version {version!r}")
     name = f"xllc-{version}-{host}"

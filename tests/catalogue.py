@@ -44,21 +44,16 @@ for name in arity:
     if len(methods) != 1:
         sys.exit(f"Expected one host method for {name}, found {len(methods)}")
 
-source = Path("build/catalogue.xlls")
-source.write_text("; Copyright (c) 2026 xllc contributors\n; SPDX-License-Identifier: MIT OR Apache-2.0\n"
-                  + "\n".join(imports) + "\n")
-subprocess.run([compiler, "expand", source, "-I", "bindings", "--target=wasm32-unknown-unknown",
-                "-o", "build/catalogue.ll"], check=True)
-Path("build/consumer/build/catalogue.json").write_text(json.dumps(arity))
-
-# Compile every wrapper in one module, including families the example doesn't use.
+# Compile all raw declarations and every wrapper, including unused families.
 if not typed:
     sys.exit("Missing typed providers")
-source = Path("build/typed-catalogue.xlls")
-source.write_text("; Copyright (c) 2026 xllc contributors\n; SPDX-License-Identifier: MIT OR Apache-2.0\n"
-                  + "\n".join(typed) + "\n")
-subprocess.run([compiler, "expand", source, "-I", "bindings", "--target=wasm32-unknown-unknown",
-                "-o", "build/typed-catalogue.ll"], check=True)
+for name, providers in (("catalogue", imports), ("typed-catalogue", typed)):
+    source = Path("build") / f"{name}.xlls"
+    source.write_text("; Copyright (c) 2026 xllc contributors\n; SPDX-License-Identifier: MIT OR Apache-2.0\n"
+                      + "\n".join(providers) + "\n")
+    subprocess.run([compiler, "build", source, "-I", "bindings", "--target=wasm32-unknown-unknown",
+                    "--emit=obj", "--clang-arg=-Werror", "-o", source.with_suffix(".o")], check=True)
+Path("build/consumer/build/catalogue.json").write_text(json.dumps(arity))
 
 # These must fail during XLLC expansion, before LLVM can erase pointer types.
 prefix = """; Copyright (c) 2026 xllc contributors

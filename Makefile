@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: MIT OR Apache-2.0
 
 XLLC ?= xllc
-CLANG ?= clang
 WASM_LD ?= wasm-ld
 WEB ?= .
 APP ?= example
@@ -12,17 +11,16 @@ BINDINGS = $(wildcard $(WEB)/bindings/web/*.xlls $(WEB)/bindings/web/typed/*.xll
 .PHONY: all serve
 all: build/app.wasm build/index.html build/web.js
 
-build/app.ll: $(APP)/app.xlls $(BINDINGS) $(RECIPE)
-build/callbacks.ll: tests/callbacks.xlls $(BINDINGS) $(RECIPE)
-build/typed.ll: tests/typed.xlls $(BINDINGS) $(RECIPE)
-build/app.ll build/callbacks.ll build/typed.ll:
+build/app.o: $(APP)/app.xlls $(BINDINGS) $(RECIPE)
+build/callbacks.o: tests/callbacks.xlls $(BINDINGS) $(RECIPE)
+build/typed.o: tests/typed.xlls $(BINDINGS) $(RECIPE)
+build/app.o build/callbacks.o build/typed.o:
 	mkdir -p build
-	$(XLLC) expand $< --target=wasm32-unknown-unknown -I $(WEB)/bindings -o $@
+	"$(XLLC)" build $< --target=wasm32-unknown-unknown --emit=obj -O2 -I $(WEB)/bindings -o $@
 
-build/%.wasm: build/%.ll
-	$(CLANG) --target=wasm32-unknown-unknown -O2 -c $< -o build/$*.o
-	$(WASM_LD) --no-entry --export=start --export-if-defined=click --export-if-defined=web_event \
-		--export-if-defined=frame --export-if-defined=timer --export-if-defined=web_complete --export-memory --import-undefined build/$*.o -o $@
+build/%.wasm: build/%.o
+	"$(WASM_LD)" --no-entry --export=start --export-if-defined=click --export-if-defined=web_event \
+		--export-if-defined=frame --export-if-defined=timer --export-if-defined=web_complete --export-memory --import-undefined $< -o $@
 
 build/index.html: $(APP)/index.html
 build/web.js: $(WEB)/runtime/web.js
@@ -40,7 +38,6 @@ consumer: build/callbacks.wasm build/typed.wasm
 	cp example/app.xlls example/index.html build/consumer/
 	$(MAKE) -C build/consumer -f ../../Makefile WEB=../.. APP=.
 	python3 tests/catalogue.py "$(XLLC)"
-	$(CLANG) --target=wasm32-unknown-unknown -Werror -c build/typed-catalogue.ll -o build/typed-catalogue.o
 	cp tests/check.html tests/runtime.js tests/services.js tests/typed.js build/callbacks.wasm build/typed.wasm build/consumer/build/
 
 # Maintainers only. Applications consume the checked-in providers and host.
