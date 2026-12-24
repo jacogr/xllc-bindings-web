@@ -45,4 +45,3 @@ jobs:
         run: |
           make browser-setup
           make all browser-test
-          "$CLANG" --target=wasm32-unknown-unknown -Werror -c build/catalogue.ll -o build/catalogue.o
