@@ -33,9 +33,22 @@ for provider in providers:
         name = row["name"][1:]
         if row["kind"] != "function" or row["definition"] or row["variadic"] or name in arity:
             sys.exit(f"Invalid or duplicate declaration in {path}: {name}")
+        modes = [param["mode"] for param in row["parameters"]]
+        expected = ["&owned"] if name == "release" else ["ordinary"] * len(modes)
+        if modes != expected or row.get("owned", False) != (name == "event_target"):
+            sys.exit(f"Unexpected ownership contract for {name}")
+        if row.get("failure_sentinel") != ("0" if name == "event_target" else None):
+            sys.exit(f"Unexpected failure sentinel for {name}")
+        if name in ("event_target", "release"):
+            abi = [row["return"]["spelling"], *(param["type"]["spelling"] for param in row["parameters"])]
+            if abi != ["i32" if name == "event_target" else "void", "i32"]:
+                sys.exit(f"Changed handle ABI for {name}")
         arity[name] = len(row["parameters"])
         names.append(row["name"])
     imports.append(f"&import <{key}> {{ {', '.join(names)} }}")
+
+if not {"event_target", "release"} <= arity.keys():
+    sys.exit("Missing event target acquisition or release")
 
 # Object construction silently discards earlier methods with the same name.
 host = Path("runtime/web.js").read_text()
@@ -67,15 +80,34 @@ prefix = """; Copyright (c) 2026 xllc contributors
 define void @wrong(i32 %id) { ret void }
 define void @probe(%WebElement %element, %WebRequest %request, %WebResult %result, %WebEvent %event) {
 """
-negative = Path("build/typed-invalid.xlls")
+negative = Path("build/invalid.xlls")
+
+
+def reject(source, diagnostic):
+    negative.write_text(source)
+    result = subprocess.run([compiler, "expand", negative, "-I", "bindings", "--target=wasm32-unknown-unknown"],
+                            capture_output=True, text=True, timeout=15)
+    if result.returncode != 1 or f"error[{diagnostic}]" not in result.stderr:
+        sys.exit(f"Expected {diagnostic} for {source}: {result.stderr}")
+
+
 for call, diagnostic in [
     ("@web.begin_path(%element)", "argument_type_mismatch"),
     ("@web.release_element(%event)", "argument_type_mismatch"),
     ("@web.release_request(%result)", "argument_type_mismatch"),
     ("@web.then(@slot, %request, @wrong, null)", "incompatible_callback"),
 ]:
-    negative.write_text(prefix + "    " + call + "\n    ret void\n}\n")
-    result = subprocess.run([compiler, "expand", negative, "-I", "bindings", "--target=wasm32-unknown-unknown"],
-                            capture_output=True, text=True, timeout=15)
-    if result.returncode != 1 or f"error[{diagnostic}]" not in result.stderr:
-        sys.exit(f"Expected {diagnostic} for {call}: {result.stderr}")
+    reject(prefix + "    " + call + "\n    ret void\n}\n", diagnostic)
+
+raw = """; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+&import <web/events> { @event_target }
+&import <web/handles> { @release }
+define void @probe(i32 %event) {
+"""
+for body, diagnostic in [
+    ("%id = @event_target(%event)", "unchecked_result"),
+    ("&if %id = @event_target(%event) { }", "unreleased_owner"),
+    ("&if %id = @event_target(%event) {\n @release(%id)\n @release(%id)\n}", "use_after_move"),
+]:
+    reject(raw + body + "\n &ret\n}\n", diagnostic)

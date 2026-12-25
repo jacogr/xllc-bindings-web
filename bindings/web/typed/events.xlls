@@ -29,8 +29,13 @@ define void @web.stop_propagation(%WebEvent %a0) {
 }
 
 define %WebElement @web.event_target(%WebEvent %a0) {
-	%id = raw::@event_target(%a0/id)
-	&ret @web.adopt_element(%id)
+	&if %id = raw::@event_target(%a0/id) {
+		%handle = @web.adopt_element(%id)
+		; Transfer the obligation to the caller through the typed handle.
+		&release %id
+		&ret %handle
+	}
+	&ret zeroinitializer
 }
 
 define double @web.client_x(%WebEvent %a0) {

@@ -11,7 +11,8 @@ same Git revision. The [example](example/) uses only HTML and XLLC.
 
 ## Try it
 
-Use [XLLC with freestanding Wasm linking](https://github.com/jacogr/xllc/pull/862) or later.
+Use [XLLC with external failure sentinels](https://github.com/jacogr/xllc/pull/1050)
+(nightly `0.0.261225.1848-140175a` or later).
 Put `xllc`, Clang with the wasm32 backend and `wasm-ld` on PATH.
 Use matching LLVM 21+ tools. You also need GNU Make, Python 3 for the
 local server and a browser with WebAssembly streaming support.
@@ -150,6 +151,38 @@ a missing relative or an owned handle on success. Release each successful
 lookup even when another handle refers to the same element. Use
 `replace_child(parent, replacement, old)` or `remove_child(parent, child)`
 without transferring ownership.
+
+#### Checked event targets
+
+Raw XLLC shorthand now requires a presence check for `event_target`.
+Only the successful branch owns a target. The event itself belongs to
+the host until the callback returns.
+
+```llvm
+&import <web/events> { @event_target }
+&import <web/dom> { @set_text }
+&import <web/handles> { @release }
+
+define void @web_event(i32 %token, i32 %event) {
+    &if %target = @event_target(%event) {
+        @set_text(%target, &z"clicked", 7)
+        @release(%target)
+    }
+    &ret
+}
+```
+
+The raw declarations use `&owned(failure = 0)` on the result and
+`&owned` on the release argument. Native LLVM calls still use the
+original `i32 (i32)` and `void (i32)` signatures and require manual
+checks. Ordinary unmanaged IDs remain accepted by `release`. It cannot
+identify a borrowed ID or detect copies of an unmanaged value.
+
+The typed wrapper returns a zero `%WebElement` on absence. On success
+it packs the ID into the returned struct and uses `&release %id` to
+end local tracking. This emits no host call. The caller must still check
+`%target/id` and call `@web.release_element` for a live target.
+See the [handle audit](handles.md) for the other families and limits.
 
 ### Styles and controls
 

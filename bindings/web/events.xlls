@@ -13,7 +13,7 @@ declare void @prevent_default(i32) "wasm-import-module"="env" "wasm-import-name"
 declare void @stop_propagation(i32) "wasm-import-module"="env" "wasm-import-name"="stop_propagation"
 
 ; The target is independently owned. Coordinate values are viewport pixels.
-declare i32 @event_target(i32) "wasm-import-module"="env" "wasm-import-name"="event_target"
+declare &owned(failure = 0) i32 @event_target(i32) "wasm-import-module"="env" "wasm-import-name"="event_target"
 declare double @client_x(i32) "wasm-import-module"="env" "wasm-import-name"="client_x"
 declare double @client_y(i32) "wasm-import-module"="env" "wasm-import-name"="client_y"
 declare i32 @event_button(i32) "wasm-import-module"="env" "wasm-import-name"="event_button"

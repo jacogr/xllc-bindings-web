@@ -231,7 +231,7 @@ export const surface = {
 		["prevent_default", "Event", "preventDefault"],
 		["stop_propagation", "Event", "stopPropagation"],
 		"The target is independently owned. Coordinate values are viewport pixels.",
-		["event_target", "Event", "get target"],
+		["event_target", "Event", "get target", { ownedOrZero: true }],
 		["client_x", "MouseEvent", "get clientX", { coordinate: true }],
 		["client_y", "MouseEvent", "get clientY", { coordinate: true }],
 		["event_button", "MouseEvent", "get button"],
@@ -266,7 +266,7 @@ export const surface = {
 	],
 	handles: [
 		"Drop an owned handle. Releasing a listener unregisters its callback.",
-		{ name: "release", result: "void", args: ["i32"] },
+		{ name: "release", result: "void", args: ["i32"], consumes: true },
 	],
 	html: [
 		"Read the full UTF-8 byte count. Copy only if the entire value fits.",
