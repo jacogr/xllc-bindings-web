@@ -196,9 +196,11 @@ function generate(name, owner, path, policy = {}) {
 		output = "double";
 	} else output = scalar(result);
 
+	if (policy.ownedOrZero) assert(interfaces.has(result) && output === "i32", name);
 	const body = [...setup, (output === "void" ? "" : "return ") + expr + ";"];
 	return {
-		declaration: "declare " + output + " @" + name + "(" + types.join(", ") + ")",
+		ownedOrZero: policy.ownedOrZero,
+		declaration: "declare " + (policy.ownedOrZero ? "&owned(failure = 0) " : "") + output + " @" + name + "(" + types.join(", ") + ")",
 		method: name + "(" + args.join(", ") + ") { " + body.join(" ") + " }",
 		arity: args.length,
 		raw: [output, ...types],
@@ -232,14 +234,15 @@ for (const [key, entries] of Object.entries(surface)) {
 		if (Array.isArray(entry)) {
 			const generated = generate(...entry);
 			lines.push(generated.declaration + attributes);
-			groups.get(key).push({ name, raw: generated.raw, roles: generated.roles });
+			groups.get(key).push({ name, raw: generated.raw, roles: generated.roles, ownedOrZero: generated.ownedOrZero });
 			methods.push("\t\t" + generated.method + ",");
 			signatures.set(name, generated.arity);
 		} else {
 			const { result, args } = entry;
 			assert(["void", "i32", "double"].includes(result), name);
 			assert(args.every(type => ["i32", "ptr", "double"].includes(type)), name);
-			lines.push("declare " + result + " @" + name + "(" + args.join(", ") + ")" + attributes);
+			if (entry.consumes) assert.deepEqual([result, ...args], ["void", "i32"]);
+			lines.push("declare " + result + " @" + name + "(" + (entry.consumes ? "&owned " : "") + args.join(", ") + ")" + attributes);
 			signatures.set(name, args.length);
 			groups.get(key).push({ name, raw: [result, ...args] });
 		}

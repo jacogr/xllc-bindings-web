@@ -83,7 +83,7 @@ function base() {
 	return lines.join("\n") + "\n";
 }
 
-function wrapper(name, raw, roles, used) {
+function wrapper(name, raw, roles, used, ownedOrZero) {
 	const [output, ...inputs] = roles;
 	const lower = type => type === "String" ? ["ptr", "i32"] :
 		(type in families || type === "Result") ? ["i32"] : [type];
@@ -111,7 +111,11 @@ function wrapper(name, raw, roles, used) {
 	if (output in families) {
 		const adopt = "@web.adopt_" + suffixFor(output);
 		used.add(adopt);
-		body.push("\t%id = " + call, "\t&ret " + adopt + "(%id)");
+		if (ownedOrZero) {
+			body.push("\t&if %id = " + call + " {", "\t\t%handle = " + adopt + "(%id)",
+				"\t\t; Transfer the obligation to the caller through the typed handle.",
+				"\t\t&release %id", "\t\t&ret %handle", "\t}", "\t&ret zeroinitializer");
+		} else body.push("\t%id = " + call, "\t&ret " + adopt + "(%id)");
 	} else if (output === "void") body.push("\t" + call, "\t&ret");
 	else body.push("\t&ret " + call);
 	return ["define " + result + " @web." + name + "(" + params.join(", ") + ") {", ...body, "}"].join("\n");
@@ -123,10 +127,10 @@ export function typedProviders(groups, outputs) {
 		// The runtime controls need no handle conversions. The base supplies releases.
 		if (key === "runtime" || key === "handles") continue;
 		const used = new Set();
-		const methods = entries.map(({ name, raw, roles }) => {
+		const methods = entries.map(({ name, raw, roles, ownedOrZero }) => {
 			const signature = roles ?? custom[name];
 			assert(signature, "Missing handle policy for " + name);
-			return wrapper(name, raw, signature, used);
+			return wrapper(name, raw, signature, used, ownedOrZero);
 		});
 		const lines = [...header("/" + key), "&import <web/" + key + "> as raw"];
 		if (used.size) lines.push("&import <web/typed> { " + [...used].sort().join(", ") + " }");

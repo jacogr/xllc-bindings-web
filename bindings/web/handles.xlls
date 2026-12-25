@@ -5,4 +5,4 @@
 &binding web <web/handles>
 
 ; Drop an owned handle. Releasing a listener unregisters its callback.
-declare void @release(i32) "wasm-import-module"="env" "wasm-import-name"="release"
+declare void @release(&owned i32) "wasm-import-module"="env" "wasm-import-name"="release"

@@ -55,17 +55,18 @@ define internal i32 @echo_target(i32 %input) {
 ; Echo the first short input through a Wasm-owned buffer.
 define void @web_event(i32 %token, i32 %event) {
 	&if icmp ne i32 %token, 11 { ret void }
-	%input = @event_target(%event)
-	%bytes = alloca [32 x i8], align 1
-	%count = @get_value(%input, %bytes, 32)
-	&if icmp ule i32 %count, 32 {
-		%output = @echo_target(%input)
-		&if icmp ne i32 %output, 0 {
-			@set_text(%output, %bytes, %count)
-			@release(%output)
+	&if %input = @event_target(%event) {
+		%bytes = alloca [32 x i8], align 1
+		%count = @get_value(%input, %bytes, 32)
+		&if icmp ule i32 %count, 32 {
+			%output = @echo_target(%input)
+			&if icmp ne i32 %output, 0 {
+				@set_text(%output, %bytes, %count)
+				@release(%output)
+			}
 		}
+		@release(%input)
 	}
-	@release(%input)
 	%listener = load i32, ptr @subscription
 	@release(%listener)
 	ret void

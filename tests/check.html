@@ -224,7 +224,12 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 			expired = event;
 			host.prevent_default(event);
 			host.stop_propagation(event);
-			if (token === 1) target = host.event_target(event);
+			if (token === 1) {
+				target = host.event_target(event);
+				const other = host.event_target(event);
+				check(other > 0 && other !== target, "independent target");
+				host.release(other);
+			}
 			if (token === 2) seen.push(host.event_key(event, 5000, 4), bytes[5000],
 				read("event_code", event), host.ctrl_key(event), host.default_prevented(event));
 			if (token === 3) seen.push(host.pointer_id(event), host.client_x(event),
@@ -249,6 +254,10 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 		check(stale && target !== input && !host.get_disabled(target), "event lifetime");
 		host.remove_element(form);
 		for (const id of [target, input, form, body]) host.release(id);
+		host.release(0);
+		stale = false;
+		try { host.release(target); } catch (error) { stale = error instanceof RangeError; }
+		check(stale, "released target");
 
 		const svg = host.create_svg_element(...string("svg"));
 		const path = host.create_svg_element(...string("path"));

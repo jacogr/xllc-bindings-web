@@ -35,8 +35,10 @@ define void @start() {
 define void @web_event(i32 %token, i32 %id) {
 	%event = @web.borrow_event(%id)
 	%target = @web.event_target(%event)
-	@web.set_text(%target, &"clicked")
-	@web.release_element(%target)
+	&if icmp ne i32 %target/id, 0 {
+		@web.set_text(%target, &"clicked")
+		@web.release_element(%target)
+	}
 	%sub: %WebSubscription = load %WebSubscription, ptr @listener
 	@web.release_subscription(%sub)
 	ret void

@@ -27,7 +27,18 @@ for (const name of ["app", "callbacks", "typed"]) {
 	assert.ok(exports.memory instanceof WebAssembly.Memory);
 	assert.equal(typeof exports.start, "function");
 	if (name === "app") assert.equal(exports.web_complete, undefined);
-	else await WebAssembly.instantiate(completion, { m: { f: exports.web_complete } });
+	else {
+		await WebAssembly.instantiate(completion, { m: { f: exports.web_complete } });
+
+		// Before start the subscription is zero. A missing target must skip
+		// all element access and leave only the subscription cleanup.
+		const calls = [];
+		env.event_target = event => { calls.push(["target", event]); return 0; };
+		env.release = id => calls.push(["release", id]);
+		const probe = await WebAssembly.instantiate(module, { env });
+		probe.exports.web_event(name === "typed" ? 1 : 11, 42);
+		assert.deepEqual(calls, [["target", 42], ["release", 0]]);
+	}
 }
 
 const require = createRequire(new URL("../build/browser/load.cjs", import.meta.url));
