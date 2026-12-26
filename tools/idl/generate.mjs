@@ -219,7 +219,7 @@ for (const [key, entries] of Object.entries(surface)) {
 	const lines = [
 		"; Copyright (c) 2026 xllc contributors",
 		"; SPDX-License-Identifier: MIT OR Apache-2.0",
-		"; " + notice, "", "&binding web <web/" + key + ">"
+		"; " + notice
 	];
 	for (const entry of entries) {
 		if (typeof entry === "string") {
@@ -267,13 +267,6 @@ for (const [name, arity] of signatures) {
 	assert.equal(env[name].length, arity, name + " arity mismatch");
 }
 
-// Keep the transitional marker in sync with the filename used by consumers.
-for (const [file, contents] of outputs) {
-	if (!file.endsWith(".xlls")) continue;
-	const key = file.slice("bindings/".length, -".xlls".length);
-	assert.deepEqual(contents.match(/^&binding\b.*$/gm), ["&binding web <" + key + ">"],
-		"Binding key mismatch for " + file);
-}
 if (existsSync("bindings/web")) {
 	for (const file of readdirSync("bindings/web", { recursive: true })) {
 		if (file.endsWith(".xlls") && !outputs.has("bindings/web/" + file)) {
