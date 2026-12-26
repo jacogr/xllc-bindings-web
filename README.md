@@ -50,9 +50,10 @@ callback functions below that your app defines. Make host calls from
 
 ## Binding inventory
 
-Register the package once with `-I vendor/web/bindings`. Each provider
-declares a logical key such as `&binding web <web/dom>`. Consumers drop the
-old `.h` suffix and import only the functions they use.
+Pass the directory `-I vendor/web/bindings`. Each import key is the
+module path relative to that directory, without `.xlls`. For example,
+`web/typed/dom` corresponds to `bindings/web/typed/dom.xlls`. Generated
+modules retain matching `&binding` markers for the current compiler.
 
 ```llvm
 &import <web/dom> { @query_selector, @set_text }
@@ -441,7 +442,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/consumer/build
 
 Open [the checks](http://127.0.0.1:8000/check.html) and expect **PASS**.
 The consumer target compiles all typed wrappers, checks invalid handle and
-callback uses, and collects raw function names
+callback uses in [negative fixtures](tests/invalid/), and collects raw function names
 and argument counts with XLLC. The browser checks them against the host,
 exercises the callbacks, tests memory growth, handle lifetimes, forms,
 events and drawing, then clicks the example button in an iframe.

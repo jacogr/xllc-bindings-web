@@ -267,10 +267,16 @@ for (const [name, arity] of signatures) {
 	assert.equal(env[name].length, arity, name + " arity mismatch");
 }
 
-for (const directory of ["bindings/web", "bindings/web/typed"]) {
-	if (!existsSync(directory)) continue;
-	for (const file of readdirSync(directory)) {
-		if (file.endsWith(".xlls") && !outputs.has(directory + "/" + file)) {
+// Keep the transitional marker in sync with the filename used by consumers.
+for (const [file, contents] of outputs) {
+	if (!file.endsWith(".xlls")) continue;
+	const key = file.slice("bindings/".length, -".xlls".length);
+	assert.deepEqual(contents.match(/^&binding\b.*$/gm), ["&binding web <" + key + ">"],
+		"Binding key mismatch for " + file);
+}
+if (existsSync("bindings/web")) {
+	for (const file of readdirSync("bindings/web", { recursive: true })) {
+		if (file.endsWith(".xlls") && !outputs.has("bindings/web/" + file)) {
 			throw new Error("Unexpected provider " + file + ". Remove or register it explicitly.");
 		}
 	}

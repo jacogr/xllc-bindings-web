@@ -9,22 +9,15 @@ import subprocess
 import sys
 
 compiler = sys.argv[1]
-providers = json.loads(subprocess.check_output(
-    [compiler, "inspect", "--bindings", "-I", "bindings", "--json"]
-))["bindings"]
+root = Path("bindings")
 imports = []
 typed = []
 arity = {}
-for provider in providers:
-    path = Path(provider["origin"])
-    key = provider["key"]
+for path in sorted((root / "web").rglob("*.xlls")):
+    key = path.relative_to(root).with_suffix("").as_posix()
     if key == "web/typed" or key.startswith("web/typed/"):
-        if provider["ecosystem"] != "web" or key != path.relative_to(Path("bindings").resolve()).with_suffix("").as_posix():
-            sys.exit(f"Unexpected typed provider {path}: {key}")
         typed.append(f"&import <{key}> {{}}")
         continue
-    if provider["ecosystem"] != "web" or key != "web/" + path.stem:
-        sys.exit(f"Unexpected binding key for {path}: {key}")
     names = []
     declarations = json.loads(subprocess.check_output(
         [compiler, "inspect", path, "--target=wasm32-unknown-unknown", "--json"]
@@ -69,45 +62,15 @@ for name, providers in (("catalogue", imports), ("typed-catalogue", typed)):
 Path("build/consumer/build/catalogue.json").write_text(json.dumps(arity))
 
 # These must fail during XLLC expansion, before LLVM can erase pointer types.
-prefix = """; Copyright (c) 2026 xllc contributors
-; SPDX-License-Identifier: MIT OR Apache-2.0
-&import <web/typed> {
-    %WebResult, %WebElement, %WebRequest, %WebPending, %WebEvent,
-    @web.then, @web.release_element, @web.release_request
-}
-&import <web/typed/canvas> { @web.begin_path }
-@slot = internal global %WebPending zeroinitializer
-define void @wrong(i32 %id) { ret void }
-define void @probe(%WebElement %element, %WebRequest %request, %WebResult %result, %WebEvent %event) {
-"""
-negative = Path("build/invalid.xlls")
-
-
-def reject(source, diagnostic):
-    negative.write_text(source)
-    result = subprocess.run([compiler, "expand", negative, "-I", "bindings", "--target=wasm32-unknown-unknown"],
+fixtures = sorted(Path("tests/invalid").glob("*.xlls"))
+if not fixtures:
+    sys.exit("Missing invalid consumer fixtures")
+for path in fixtures:
+    expected = re.findall(r"^; expect-error: (\w+)$", path.read_text(), re.MULTILINE)
+    if len(expected) != 1:
+        sys.exit(f"Expected one diagnostic annotation in {path}")
+    result = subprocess.run([compiler, "expand", path, "-I", root, "--target=wasm32-unknown-unknown"],
                             capture_output=True, text=True, timeout=15)
-    if result.returncode != 1 or f"error[{diagnostic}]" not in result.stderr:
-        sys.exit(f"Expected {diagnostic} for {source}: {result.stderr}")
-
-
-for call, diagnostic in [
-    ("@web.begin_path(%element)", "argument_type_mismatch"),
-    ("@web.release_element(%event)", "argument_type_mismatch"),
-    ("@web.release_request(%result)", "argument_type_mismatch"),
-    ("@web.then(@slot, %request, @wrong, null)", "incompatible_callback"),
-]:
-    reject(prefix + "    " + call + "\n    ret void\n}\n", diagnostic)
-
-raw = """; Copyright (c) 2026 xllc contributors
-; SPDX-License-Identifier: MIT OR Apache-2.0
-&import <web/events> { @event_target }
-&import <web/handles> { @release }
-define void @probe(i32 %event) {
-"""
-for body, diagnostic in [
-    ("%id = @event_target(%event)", "unchecked_result"),
-    ("&if %id = @event_target(%event) { }", "unreleased_owner"),
-    ("&if %id = @event_target(%event) {\n @release(%id)\n @release(%id)\n}", "use_after_move"),
-]:
-    reject(raw + body + "\n &ret\n}\n", diagnostic)
+    actual = re.findall(r"error\[(\w+)\]", result.stderr)
+    if result.returncode != 1 or actual != expected:
+        sys.exit(f"{path}: expected {expected[0]}, got exit {result.returncode}: {result.stderr}")

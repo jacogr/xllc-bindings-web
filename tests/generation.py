@@ -44,6 +44,18 @@ with tempfile.TemporaryDirectory(dir="build") as directory:
     run("--check", failure="Unexpected provider")
     run(failure="Unexpected provider")
     (work / "bindings/web/obsolete.xlls").unlink()
+    nested = work / "bindings/web/typed/extra/obsolete.xlls"
+    nested.parent.mkdir()
+    nested.write_bytes(provider.read_bytes())
+    run("--check", failure="Unexpected provider")
+    nested.unlink()
+
+    typed = work / "tools/idl/typed.mjs"
+    original = typed.read_text()
+    typed.write_text(original.replace("&binding web <web/typed", "&binding web <web/wrong"))
+    run(failure="Binding key mismatch for bindings/web/typed.xlls")
+    typed.write_text(original)
+
     template = work / "tools/idl/web.js.in"
     template.write_text(template.read_text().replace("release(id)", "release(id, extra)"))
     run(failure="release arity mismatch")

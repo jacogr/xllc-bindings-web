@@ -27,7 +27,15 @@ Only setup needs the registry. `make generate-check` compares the files
 without writing. It reports missing, stale or unexpected providers and
 host drift. Remove an obsolete provider explicitly when retiring its key.
 `make generate-test` includes this check and tests regeneration from empty
-directories, stale files and a broken custom method in a scratch directory.
+directories, stale files, mismatched keys and a broken custom method in a scratch directory.
+Keep each generated marker equal to the module path under `bindings/` without
+`.xlls`, including nested typed modules. The consumer discovers modules
+recursively and compiles imports using those paths.
+
+For a new expansion rejection, add a standalone `.xlls` file under
+[`tests/invalid/`](../../tests/invalid/) with one `; expect-error: code`
+comment after the license header. The catalogue test checks the exit
+status and exact diagnostic code before LLVM compilation.
 
 Use the [normal toolchain](../../README.md#try-it) to run `make all consumer`
 and [the browser checks](../../README.md#verify-the-consumer). Add a
