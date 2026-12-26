@@ -11,8 +11,8 @@ same Git revision. The [example](example/) uses only HTML and XLLC.
 
 ## Try it
 
-Use [XLLC with external failure sentinels](https://github.com/jacogr/xllc/pull/1050)
-(nightly `0.0.261225.1848-140175a` or later).
+Use [XLLC with the `&disown` directive](https://github.com/jacogr/xllc/issues/1103)
+(nightly `0.0.261226.0951-b798406` or later).
 Put `xllc`, Clang with the wasm32 backend and `wasm-ld` on PATH.
 Use matching LLVM 21+ tools. You also need GNU Make, Python 3 for the
 local server and a browser with WebAssembly streaming support.
@@ -50,9 +50,10 @@ callback functions below that your app defines. Make host calls from
 
 ## Binding inventory
 
-Register the package once with `-I vendor/web/bindings`. Each provider
-declares a logical key such as `&binding web <web/dom>`. Consumers drop the
-old `.h` suffix and import only the functions they use.
+Pass the directory `-I vendor/web/bindings`. Each import key is the
+module path relative to that directory, without `.xlls`. For example,
+`web/typed/dom` corresponds to `bindings/web/typed/dom.xlls`. Generated
+modules retain matching `&binding` markers for the current compiler.
 
 ```llvm
 &import <web/dom> { @query_selector, @set_text }
@@ -179,7 +180,7 @@ checks. Ordinary unmanaged IDs remain accepted by `release`. It cannot
 identify a borrowed ID or detect copies of an unmanaged value.
 
 The typed wrapper returns a zero `%WebElement` on absence. On success
-it packs the ID into the returned struct and uses `&release %id` to
+it packs the ID into the returned struct and uses `&disown %id` to
 end local tracking. This emits no host call. The caller must still check
 `%target/id` and call `@web.release_element` for a live target.
 See the [handle audit](handles.md) for the other families and limits.
@@ -441,7 +442,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory build/consumer/build
 
 Open [the checks](http://127.0.0.1:8000/check.html) and expect **PASS**.
 The consumer target compiles all typed wrappers, checks invalid handle and
-callback uses, and collects raw function names
+callback uses in [negative fixtures](tests/invalid/), and collects raw function names
 and argument counts with XLLC. The browser checks them against the host,
 exercises the callbacks, tests memory growth, handle lifetimes, forms,
 events and drawing, then clicks the example button in an iframe.

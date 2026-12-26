@@ -1,0 +1,13 @@
+; Copyright (c) 2026 xllc contributors
+; SPDX-License-Identifier: MIT OR Apache-2.0
+; expect-error: incompatible_callback
+
+&import <web/typed> { %WebRequest, %WebPending, @web.then }
+
+@slot = internal global %WebPending zeroinitializer
+define void @wrong(i32 %id) { ret void }
+
+define void @probe(%WebRequest %request) {
+	@web.then(@slot, %request, @wrong, null)
+	&ret
+}

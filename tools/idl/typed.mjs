@@ -114,7 +114,7 @@ function wrapper(name, raw, roles, used, ownedOrZero) {
 		if (ownedOrZero) {
 			body.push("\t&if %id = " + call + " {", "\t\t%handle = " + adopt + "(%id)",
 				"\t\t; Transfer the obligation to the caller through the typed handle.",
-				"\t\t&release %id", "\t\t&ret %handle", "\t}", "\t&ret zeroinitializer");
+				"\t\t&disown %id", "\t\t&ret %handle", "\t}", "\t&ret zeroinitializer");
 		} else body.push("\t%id = " + call, "\t&ret " + adopt + "(%id)");
 	} else if (output === "void") body.push("\t" + call, "\t&ret");
 	else body.push("\t&ret " + call);
