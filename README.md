@@ -11,8 +11,8 @@ same Git revision. The [example](example/) uses only HTML and XLLC.
 
 ## Try it
 
-Use [XLLC with the `&disown` directive](https://github.com/jacogr/xllc/issues/1103)
-(nightly `0.0.261226.0951-b798406` or later).
+Use [XLLC with filename-based imports](https://github.com/jacogr/xllc/issues/1155)
+(nightly `0.0.261226.1146-a27e60c` or later).
 Put `xllc`, Clang with the wasm32 backend and `wasm-ld` on PATH.
 Use matching LLVM 21+ tools. You also need GNU Make, Python 3 for the
 local server and a browser with WebAssembly streaming support.
@@ -52,8 +52,7 @@ callback functions below that your app defines. Make host calls from
 
 Pass the directory `-I vendor/web/bindings`. Each import key is the
 module path relative to that directory, without `.xlls`. For example,
-`web/typed/dom` corresponds to `bindings/web/typed/dom.xlls`. Generated
-modules retain matching `&binding` markers for the current compiler.
+`web/typed/dom` corresponds to `bindings/web/typed/dom.xlls`.
 
 ```llvm
 &import <web/dom> { @query_selector, @set_text }

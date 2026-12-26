@@ -27,8 +27,8 @@ Only setup needs the registry. `make generate-check` compares the files
 without writing. It reports missing, stale or unexpected providers and
 host drift. Remove an obsolete provider explicitly when retiring its key.
 `make generate-test` includes this check and tests regeneration from empty
-directories, stale files, mismatched keys and a broken custom method in a scratch directory.
-Keep each generated marker equal to the module path under `bindings/` without
+directories, stale files, unexpected modules and a broken custom method in a scratch directory.
+Each import key is the module path under `bindings/` without
 `.xlls`, including nested typed modules. The consumer discovers modules
 recursively and compiles imports using those paths.
 
