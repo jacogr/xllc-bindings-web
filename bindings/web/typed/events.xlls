@@ -32,7 +32,7 @@ define %WebElement @web.event_target(%WebEvent %a0) {
 	&if %id = raw::@event_target(%a0/id) {
 		%handle = @web.adopt_element(%id)
 		; Transfer the obligation to the caller through the typed handle.
-		&release %id
+		&disown %id
 		&ret %handle
 	}
 	&ret zeroinitializer
