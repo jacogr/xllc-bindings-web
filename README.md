@@ -5,6 +5,9 @@ SPDX-License-Identifier: MIT OR Apache-2.0
 
 # xllc-bindings-web
 
+> The web bindings and browser runtime have moved to [jacogr/xllc-bindings](https://github.com/jacogr/xllc-bindings/blob/master/docs/web/README.md).
+> Use that repository for new work and issue reports. The instructions below apply to existing checkouts of this repository.
+
 The [XLLC](https://github.com/jacogr/xllc) declarations in `bindings/web/`
 and the browser host in `runtime/web.js` form one package. Pin them at the
 same Git revision. The [example](example/) uses only HTML and XLLC.
